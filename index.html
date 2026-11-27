@@ -1,0 +1,2594 @@
+<!DOCTYPE html>
+<html lang="en" class="is-playing">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Noir Residence — Black Glass · Sunset Valley</title>
+  <meta name="description" content="Noir Residence — a two-level black glass home at sunset in Sunset Valley.">
+  <link rel="icon" href="data:,">
+  <style>
+    @font-face {
+      font-family: 'Cormorant Garamond';
+      src: url('fonts/CormorantGaramond.ttf') format('truetype');
+      font-weight: 300 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    @font-face {
+      font-family: 'Plus Jakarta Sans';
+      src: url('fonts/PlusJakartaSans.ttf') format('truetype');
+      font-weight: 200 800;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg: #14161A;
+      --ink: #F7F3EC;
+      --ink-muted: rgba(247, 243, 236, 0.72);
+      --ink-subtle: rgba(247, 243, 236, 0.56);
+      --accent: #C08F4E;
+      --chip-bg: rgba(20, 22, 26, 0.72);
+      --chip-border: rgba(247, 243, 236, 0.22);
+      --serif: 'Cormorant Garamond', Georgia, serif;
+      --sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      background: #000;
+      color: var(--ink);
+      font-family: var(--sans);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      overflow-x: clip;
+      scrollbar-width: none;
+    }
+
+    html::-webkit-scrollbar {
+      display: none;
+    }
+
+    body {
+      background: #000;
+      color: var(--ink);
+      overflow-x: clip;
+    }
+
+    html.is-playing,
+    body.is-playing {
+      overflow: hidden;
+      height: 100dvh;
+    }
+
+    /* Scroll track driving Step 2 */
+    .scroll-track {
+      position: relative;
+      width: 100%;
+      height: 200dvh;
+      pointer-events: none;
+    }
+
+    html.is-playing .scroll-track {
+      height: 100dvh;
+    }
+
+    /* Full-bleed viewport stage */
+    .stage {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100dvh;
+      background: #000;
+      overflow: hidden;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .stage-media {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center;
+      display: block;
+      pointer-events: none;
+    }
+
+    .stage-still {
+      z-index: 1;
+    }
+
+    .stage-video {
+      z-index: 2;
+      opacity: 1;
+      transition: opacity 150ms ease;
+    }
+
+    .stage-video.is-hidden {
+      opacity: 0;
+    }
+
+    /* Edge legibility gradients — appear only with the settled overlay */
+    .stage-scrim {
+      position: absolute;
+      inset: 0;
+      z-index: 3;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 600ms ease;
+      background:
+        linear-gradient(to bottom, rgba(20, 22, 26, 0.5) 0%, rgba(20, 22, 26, 0) 20%),
+        linear-gradient(to top, rgba(20, 22, 26, 0.74) 0%, rgba(20, 22, 26, 0.3) 26%, rgba(20, 22, 26, 0) 46%);
+    }
+
+    .is-frozen .stage-scrim {
+      opacity: 1;
+    }
+
+    /* SVG Floor Outline + Dimming Overlay — exact same box & slice as object-fit: cover */
+    .floor-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 4;
+      opacity: 0;
+      transition: opacity 600ms ease;
+      pointer-events: none;
+    }
+
+    .is-frozen .floor-svg {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .floor-dim {
+      fill: #000;
+      fill-opacity: 0.28;
+      pointer-events: none;
+      transition: fill-opacity 450ms var(--ease-out);
+    }
+
+    .floor-dim.is-active {
+      fill-opacity: 0;
+    }
+
+    .floor-outline {
+      /* Active floor covering: semi-transparent wash over the whole
+         floor area (user, 2026-11-27: "a lil bit non transparent, semi
+         transparent so the whole thing feels highlighted") — not just the
+         outline. Colour changed gold -> whitish the same day on the
+         user's word ("instead of yellow make it whitish"). 0.32 reads
+         clearly as a highlight while the floor behind it stays visible. */
+      fill: rgba(255, 255, 255, 0.32);
+      fill-opacity: 0;
+      /* Outline whitish too, so the whole highlight (wash + edge) is one
+         colour — the gold accent stays only on chips/UI, not the floor. */
+      stroke: #ffffff;
+      stroke-width: 1.1;
+      stroke-opacity: 0;
+      stroke-linejoin: miter;
+      pointer-events: none;
+      transition:
+        stroke-dashoffset 450ms var(--ease-out),
+        stroke-opacity 350ms var(--ease-out),
+        fill-opacity 450ms var(--ease-out);
+    }
+
+    .floor-outline.is-active {
+      fill-opacity: 1;
+      stroke-opacity: 1;
+    }
+
+    .floor-preview {
+      /* Hover preview: same whitish wash as the active covering, but
+         lighter — a preview should hint the highlight, not match it. */
+      fill: rgba(255, 255, 255, 0.14);
+      stroke: #ffffff;
+      stroke-width: 0.55;
+      stroke-opacity: 0;
+      fill-opacity: 0;
+      stroke-linejoin: miter;
+      pointer-events: none;
+      transition:
+        stroke-opacity 240ms var(--ease-out),
+        fill-opacity 240ms var(--ease-out);
+    }
+
+    .floor-preview.is-visible {
+      stroke-opacity: 0.6;
+      fill-opacity: 1;
+    }
+
+    .floor-hit {
+      fill: transparent;
+      stroke: none;
+      pointer-events: fill;
+      cursor: default;
+    }
+
+    /* Step 3: active floor hit area advertises entry only after freeze */
+    .is-frozen .floor-hit.is-active {
+      cursor: pointer;
+    }
+
+    /* Fixed Overlay HUD — whisper-quiet, < 5% of screen */
+    .hud {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 600ms ease;
+    }
+
+    .is-frozen .hud {
+      opacity: 1;
+    }
+
+    .hud-top {
+      position: absolute;
+      top: 32px;
+      left: 40px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .wordmark-noir {
+      font-family: var(--serif);
+      font-weight: 400;
+      font-size: 18px;
+      line-height: 1;
+      letter-spacing: 0.34em;
+      text-transform: uppercase;
+      color: var(--ink);
+      margin-right: -0.34em;
+    }
+
+    .wordmark-divider {
+      width: 1px;
+      height: 14px;
+      background: rgba(247, 243, 236, 0.35);
+      flex-shrink: 0;
+    }
+
+    .wordmark-sub {
+      font-family: var(--sans);
+      font-weight: 500;
+      font-size: 10px;
+      line-height: 1;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+    }
+
+    .hud-bottom {
+      position: absolute;
+      left: 40px;
+      right: 40px;
+      bottom: 34px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 24px;
+    }
+
+    .caption-block {
+      max-width: 440px;
+      transition: opacity 260ms var(--ease-out);
+    }
+
+    .caption-block.is-swapping {
+      opacity: 0;
+    }
+
+    .caption-eyebrow {
+      font-family: var(--sans);
+      font-weight: 500;
+      font-size: 10px;
+      line-height: 1.2;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+      margin-bottom: 6px;
+    }
+
+    .caption-title {
+      font-family: var(--serif);
+      font-weight: 400;
+      font-size: clamp(1.75rem, 2.5vw, 2.35rem);
+      line-height: 1.08;
+      color: var(--ink);
+      margin-bottom: 8px;
+    }
+
+    .caption-line {
+      font-family: var(--sans);
+      font-weight: 400;
+      font-size: 13px;
+      line-height: 1.45;
+      color: var(--ink-muted);
+      max-width: 42ch;
+    }
+
+    .scroll-hint {
+      margin-top: 14px;
+      font-family: var(--sans);
+      font-weight: 500;
+      font-size: 10px;
+      line-height: 1;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--ink-subtle);
+      transition: opacity 350ms var(--ease-out);
+    }
+
+    .scroll-hint.is-dimmed {
+      opacity: 0.45;
+    }
+
+    .chips {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+      pointer-events: auto;
+    }
+
+    .chip {
+      appearance: none;
+      -webkit-appearance: none;
+      font-family: var(--sans);
+      font-weight: 500;
+      font-size: 10px;
+      line-height: 1;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--ink);
+      background: var(--chip-bg);
+      border: 1px solid var(--chip-border);
+      border-radius: 2px;
+      padding: 10px 14px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition:
+        background-color 300ms var(--ease-out),
+        color 300ms var(--ease-out),
+        border-color 300ms var(--ease-out);
+    }
+
+    .chip:hover {
+      border-color: rgba(247, 243, 236, 0.52);
+    }
+
+    .chip.is-active {
+      background: var(--ink);
+      color: var(--bg);
+      border-color: var(--accent);
+    }
+
+    .chip:focus-visible {
+      outline: 1.5px solid var(--accent);
+      outline-offset: 3px;
+    }
+
+    /* =====================================================================
+       Step 3 — Zoom film entry + Dollhouse scene
+       ===================================================================== */
+
+    /* Scene scroll lock: keep scroll-track height intact so scrollY is preserved on exit */
+    html.is-scene-open,
+    body.is-scene-open {
+      overflow: hidden;
+      touch-action: none;
+    }
+
+    /* Fade out all facade overlay UI over ~300ms on entry */
+    .is-scene-open .stage-scrim,
+    .is-scene-open .floor-svg,
+    .is-scene-open .hud {
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 300ms ease;
+    }
+
+    .is-scene-exiting .stage-scrim,
+    .is-scene-exiting .floor-svg,
+    .is-scene-exiting .hud {
+      transition: opacity 320ms ease;
+    }
+
+    /* Preloaded zoom videos: full-bleed cover box above still/SVG layers */
+    .stage-zoom {
+      z-index: 5;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 300ms ease;
+    }
+
+    .stage-zoom.is-active {
+      opacity: 1;
+    }
+
+    /* Dollhouse scene container */
+    .dollhouse-scene {
+      position: fixed;
+      inset: 0;
+      z-index: 12;
+      background: #0b0e14;
+      overflow: hidden;
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: opacity 200ms ease, visibility 0s linear 200ms;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .dollhouse-scene.is-active {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+      transition: opacity 200ms ease, visibility 0s;
+    }
+
+    .dollhouse-scene.is-exiting {
+      transition: opacity 320ms ease, visibility 0s linear 320ms;
+    }
+
+    .dollhouse-scene:not(.is-active) .scene-card,
+    .dollhouse-scene:not(.is-active) .scene-chips,
+    .dollhouse-scene:not(.is-active) .scene-back,
+    .dollhouse-scene:not(.is-active) .scene-room-btn,
+    .dollhouse-scene:not(.is-active) .scene-close,
+    .dollhouse-scene.is-entering-room .scene-card,
+    .dollhouse-scene.is-entering-room .scene-chips,
+    .dollhouse-scene.is-entering-room .scene-back,
+    .dollhouse-scene.is-entering-room .scene-room-btn,
+    .dollhouse-scene.is-entering-room .scene-close {
+      pointer-events: none;
+    }
+
+    /* Pointer parallax wrapper with 1.05 scale headroom so edges never show */
+    .dollhouse-parallax {
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      width: 100%;
+      height: 100%;
+      transform: translate3d(0, 0, 0) scale(1.05);
+      will-change: transform;
+      pointer-events: none;
+    }
+
+    .dollhouse-scene.is-entering-room .dollhouse-parallax {
+      transition: transform 280ms var(--ease-out);
+    }
+
+    .dollhouse-img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center;
+      display: block;
+      opacity: 0;
+      transition: opacity 320ms var(--ease-out);
+      pointer-events: none;
+    }
+
+    .dollhouse-img.is-active {
+      opacity: 1;
+    }
+
+    /* Subtle edge scrim so bottom-right chips read cleanly on bright areas */
+    .scene-scrim {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      background: linear-gradient(to top, rgba(16, 20, 28, 0.44) 0%, rgba(16, 20, 28, 0) 24%);
+    }
+
+    .scene-ui {
+      position: absolute;
+      inset: 0;
+      z-index: 3;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 280ms var(--ease-out);
+    }
+
+    .dollhouse-scene.is-active .scene-ui {
+      opacity: 1;
+    }
+
+    .dollhouse-scene.is-entering-room .scene-ui,
+    .dollhouse-scene.is-entering-room .scene-close {
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 280ms var(--ease-out);
+    }
+
+    /* Right-side dark info card (~300px, deep navy/near-black blue, 2px corners) */
+    .scene-card {
+      position: absolute;
+      right: 40px;
+      top: calc(50% - 22px);
+      transform: translateY(-50%);
+      width: 304px;
+      max-height: calc(100dvh - 130px);
+      overflow-y: auto;
+      padding: 24px 24px 20px;
+      background: rgba(16, 22, 36, 0.88);
+      border: 1px solid rgba(247, 243, 236, 0.11);
+      border-radius: 2px;
+      color: var(--ink);
+      pointer-events: auto;
+    }
+
+    .scene-card:focus {
+      outline: none;
+    }
+
+    .scene-card-content {
+      transition: opacity 200ms var(--ease-out);
+    }
+
+    .scene-card-content.is-swapping {
+      opacity: 0;
+    }
+
+    .scene-eyebrow {
+      font-family: var(--sans);
+      font-weight: 500;
+      font-size: 10px;
+      line-height: 1.2;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+      margin-bottom: 6px;
+    }
+
+    .scene-title {
+      font-family: var(--serif);
+      font-weight: 400;
+      font-size: 1.95rem;
+      line-height: 1.08;
+      color: var(--ink);
+      margin-bottom: 10px;
+    }
+
+    .scene-body {
+      font-family: var(--sans);
+      font-weight: 400;
+      font-size: 13px;
+      line-height: 1.5;
+      color: var(--ink-muted);
+    }
+
+    .scene-stats {
+      list-style: none;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px 8px;
+      margin-top: 16px;
+      padding: 12px 0;
+      border-top: 1px solid rgba(247, 243, 236, 0.12);
+      border-bottom: 1px solid rgba(247, 243, 236, 0.12);
+    }
+
+    .scene-stat {
+      font-family: var(--sans);
+      font-weight: 500;
+      font-size: 9.5px;
+      line-height: 1.3;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--ink);
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .scene-stat:not(:last-child)::after {
+      content: "·";
+      color: var(--ink-subtle);
+    }
+
+    .scene-rooms {
+      list-style: none;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px 12px;
+      margin-top: 14px;
+    }
+
+    .scene-room {
+      font-family: var(--sans);
+      font-weight: 400;
+      font-size: 12px;
+      line-height: 1.35;
+      color: var(--ink-muted);
+    }
+
+    /* Step 4C: room list buttons — quiet text matching .scene-room with hover/focus states */
+    .scene-room-btn {
+      appearance: none;
+      -webkit-appearance: none;
+      background: transparent;
+      border: 0;
+      padding: 0;
+      margin: 0;
+      font: inherit;
+      letter-spacing: inherit;
+      text-transform: inherit;
+      color: inherit;
+      text-align: left;
+      cursor: pointer;
+      text-decoration: underline;
+      text-decoration-color: rgba(247, 243, 236, 0);
+      text-underline-offset: 4px;
+      transition:
+        color 220ms var(--ease-out),
+        text-decoration-color 220ms var(--ease-out);
+    }
+
+    .scene-room-btn:hover {
+      color: var(--ink);
+      text-decoration-color: rgba(247, 243, 236, 0.4);
+    }
+
+    .scene-room-btn:focus-visible {
+      outline: 1.5px solid var(--accent);
+      outline-offset: 4px;
+      color: var(--ink);
+    }
+
+    .scene-back {
+      appearance: none;
+      -webkit-appearance: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 18px;
+      padding: 8px 0 2px;
+      width: 100%;
+      border: 0;
+      border-top: 1px solid rgba(247, 243, 236, 0.1);
+      padding-top: 14px;
+      background: transparent;
+      font-family: var(--sans);
+      font-weight: 500;
+      font-size: 10px;
+      line-height: 1;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+      cursor: pointer;
+      transition: color 220ms var(--ease-out);
+    }
+
+    .scene-back:hover {
+      color: var(--ink);
+    }
+
+    .scene-back:focus-visible {
+      outline: 1.5px solid var(--accent);
+      outline-offset: 4px;
+      color: var(--ink);
+    }
+
+    .scene-back svg {
+      width: 12px;
+      height: 12px;
+      flex-shrink: 0;
+      transition: transform 220ms var(--ease-out);
+    }
+
+    .scene-back:hover svg {
+      transform: translateX(-2px);
+    }
+
+    .scene-chips {
+      position: absolute;
+      right: 40px;
+      bottom: 34px;
+    }
+
+    /* Step 4A: minimal top-right close button inside the dollhouse scene */
+    .scene-close {
+      appearance: none;
+      -webkit-appearance: none;
+      position: absolute;
+      top: 20px;
+      right: 20px;
+      z-index: 4;
+      width: 36px;
+      height: 36px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+      border: 1px solid rgba(247, 243, 236, 0.16);
+      background: rgba(16, 22, 36, 0.72);
+      color: var(--ink-muted);
+      cursor: pointer;
+      opacity: 0;
+      pointer-events: none;
+      transition:
+        opacity 280ms var(--ease-out),
+        background-color 220ms var(--ease-out),
+        border-color 220ms var(--ease-out),
+        color 220ms var(--ease-out);
+    }
+
+    .dollhouse-scene.is-active .scene-close {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .scene-close:hover {
+      background: rgba(28, 36, 54, 0.88);
+      border-color: rgba(247, 243, 236, 0.34);
+      color: var(--ink);
+    }
+
+    .scene-close:focus-visible {
+      outline: 1.5px solid var(--accent);
+      outline-offset: 4px;
+      color: var(--ink);
+    }
+
+    .scene-close svg {
+      width: 14px;
+      height: 14px;
+      display: block;
+      pointer-events: none;
+    }
+
+    /* =====================================================================
+       Step 4C — Room fly-in clips + Interior scene
+       ===================================================================== */
+
+    .room-video {
+      z-index: 2;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .room-video.is-active {
+      opacity: 1;
+    }
+
+    .interior-scene {
+      position: fixed;
+      inset: 0;
+      z-index: 14;
+      background: #0b0e14;
+      overflow: hidden;
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: opacity 200ms ease, visibility 0s linear 200ms;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .interior-scene.is-active {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+      transition: opacity 200ms ease, visibility 0s;
+    }
+
+    .interior-scene.is-exiting {
+      transition: opacity 280ms ease, visibility 0s linear 280ms;
+    }
+
+    .interior-scene:not(.is-active) .interior-chips,
+    .interior-scene:not(.is-active) .scene-close {
+      pointer-events: none;
+    }
+
+    .interior-img {
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center;
+      display: block;
+      opacity: 0;
+      transition: opacity 320ms var(--ease-out);
+      pointer-events: none;
+    }
+
+    .interior-img.is-active {
+      opacity: 1;
+    }
+
+    .interior-scrim {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      background: linear-gradient(
+        to top,
+        rgba(16, 20, 28, 0.56) 0%,
+        rgba(16, 20, 28, 0.18) 18%,
+        rgba(16, 20, 28, 0) 34%
+      );
+    }
+
+    .interior-ui {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 260ms var(--ease-out);
+    }
+
+    .interior-scene.is-active .interior-ui {
+      opacity: 1;
+    }
+
+    .interior-scene.is-active .scene-close {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .interior-bottom {
+      position: absolute;
+      left: 40px;
+      right: 40px;
+      bottom: 34px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 24px;
+    }
+
+    .interior-label {
+      transition: opacity 200ms var(--ease-out);
+    }
+
+    .interior-label:focus {
+      outline: none;
+    }
+
+    .interior-label.is-swapping {
+      opacity: 0;
+    }
+
+    .interior-eyebrow {
+      font-family: var(--sans);
+      font-weight: 500;
+      font-size: 10px;
+      line-height: 1.2;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+      margin-bottom: 6px;
+    }
+
+    .interior-title {
+      font-family: var(--serif);
+      font-weight: 400;
+      font-size: clamp(1.75rem, 2.4vw, 2.2rem);
+      line-height: 1.08;
+      color: var(--ink);
+    }
+
+    .interior-chips {
+      pointer-events: auto;
+    }
+
+    .interior-chips .chip {
+      flex-shrink: 0;
+    }
+
+    /* Phone viewport (390px and narrow screens) */
+    @media (max-width: 767px) {
+      .hud-top {
+        top: 20px;
+        left: 20px;
+        gap: 10px;
+      }
+
+      .wordmark-noir {
+        font-size: 15px;
+      }
+
+      .hud-bottom {
+        left: 20px;
+        right: 20px;
+        bottom: 22px;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 16px;
+      }
+
+      .caption-block {
+        max-width: 100%;
+      }
+
+      .caption-title {
+        font-size: 1.65rem;
+      }
+
+      .caption-line {
+        font-size: 12.5px;
+      }
+
+      .scroll-hint {
+        margin-top: 12px;
+      }
+
+      .chips {
+        width: 100%;
+      }
+
+      .chip {
+        padding: 10px 12px;
+        font-size: 10px;
+      }
+
+      /* Step 3 mobile bottom sheet + chips above sheet */
+      .scene-ui {
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-end;
+        gap: 10px;
+        padding: 16px;
+      }
+
+      .scene-chips {
+        position: static;
+        order: 1;
+        width: 100%;
+      }
+
+      .scene-card {
+        position: static;
+        transform: none;
+        order: 2;
+        width: 100%;
+        max-height: none;
+        overflow: visible;
+        padding: 16px 18px 14px;
+      }
+
+      .scene-title {
+        font-size: 1.55rem;
+        margin-bottom: 6px;
+      }
+
+      .scene-body {
+        font-size: 12px;
+        line-height: 1.42;
+      }
+
+      .scene-stats {
+        margin-top: 12px;
+        padding: 9px 0;
+        gap: 4px 7px;
+      }
+
+      .scene-rooms {
+        margin-top: 10px;
+        gap: 6px 10px;
+      }
+
+      .scene-room {
+        font-size: 11.5px;
+      }
+
+      .scene-back {
+        margin-top: 12px;
+        padding-top: 11px;
+      }
+
+      .scene-close {
+        top: 14px;
+        right: 14px;
+      }
+
+      /* Step 4C mobile interior layout: label above single-row horizontally scrollable chips */
+      .interior-bottom {
+        left: 16px;
+        right: 16px;
+        bottom: 20px;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 12px;
+      }
+
+      .interior-title {
+        font-size: 1.55rem;
+      }
+
+      .interior-chips {
+        width: 100%;
+        max-width: 100%;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        overflow-y: hidden;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+      }
+
+      .interior-chips::-webkit-scrollbar {
+        display: none;
+      }
+    }
+
+    @media (hover: none), (pointer: coarse), (prefers-reduced-motion: reduce) {
+      .dollhouse-parallax {
+        transform: none !important;
+        will-change: auto;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .stage-video,
+      .stage-zoom,
+      .stage-scrim,
+      .floor-svg,
+      .hud,
+      .floor-dim,
+      .floor-outline,
+      .floor-preview,
+      .caption-block,
+      .chip,
+      .dollhouse-scene,
+      .dollhouse-parallax,
+      .dollhouse-img,
+      .scene-ui,
+      .scene-card-content,
+      .scene-room-btn,
+      .scene-back,
+      .scene-back svg,
+      .scene-close,
+      .interior-scene,
+      .interior-img,
+      .interior-ui,
+      .interior-label {
+        transition: none !important;
+      }
+    }
+  </style>
+</head>
+<body class="is-playing">
+  <main>
+    <div class="scroll-track" id="scroll-track" aria-hidden="true"></div>
+
+    <div class="stage" id="stage">
+      <img
+        class="stage-media stage-still"
+        id="still"
+        src="assets/final-frame.jpg"
+        alt="Noir Residence black glass facade at sunset"
+        decoding="async"
+      >
+      <video
+        class="stage-media stage-video"
+        id="hero-video"
+        src="assets/scene.mp4"
+        autoplay
+        muted
+        playsinline
+        preload="auto"
+        aria-hidden="true"
+      ></video>
+
+      <div class="stage-scrim" aria-hidden="true"></div>
+
+      <svg
+        class="floor-svg"
+        id="floor-svg"
+        viewBox="0 0 1024 576"
+        preserveAspectRatio="xMidYMid slice"
+        aria-hidden="true"
+      >
+        <!-- Dim inactive floor by 28% black (active floor stays undimmed) -->
+        <polygon
+          id="dim-ground"
+          class="floor-dim is-active"
+          points="338,218 788,222 806,262 800,332 768,338 445,314 338,298"
+        ></polygon>
+        <polygon
+          id="dim-upper"
+          class="floor-dim"
+          points="268,33 342,0 936,0 966,24 942,196 788,222 335,218 268,218"
+        ></polygon>
+
+        <!-- Active outlines -->
+        <polygon
+          id="outline-ground"
+          class="floor-outline"
+          points="338,218 788,222 806,262 800,332 768,338 445,314 338,298"
+        ></polygon>
+        <polygon
+          id="outline-upper"
+          class="floor-outline"
+          points="268,33 342,0 936,0 966,24 942,196 788,222 335,218 268,218"
+        ></polygon>
+
+        <!-- Desktop hover previews (1px, 60% opacity) -->
+        <polygon
+          id="preview-ground"
+          class="floor-preview"
+          points="338,218 788,222 806,262 800,332 768,338 445,314 338,298"
+        ></polygon>
+        <polygon
+          id="preview-upper"
+          class="floor-preview"
+          points="268,33 342,0 936,0 966,24 942,196 788,222 335,218 268,218"
+        ></polygon>
+
+        <!-- Pointer hit targets (hover preview on inactive floor; clicking active floor enters its dollhouse scene) -->
+        <polygon
+          id="hit-ground"
+          class="floor-hit"
+          data-floor="ground"
+          points="338,218 788,222 806,262 800,332 768,338 445,314 338,298"
+        ></polygon>
+        <polygon
+          id="hit-upper"
+          class="floor-hit"
+          data-floor="upper"
+          points="268,33 342,0 936,0 966,24 942,196 788,222 335,218 268,218"
+        ></polygon>
+      </svg>
+
+      <!-- Step 3: preloaded zoom-to-dollhouse transition videos (kept hidden/paused at 0 until active floor click) -->
+      <video
+        class="stage-media stage-zoom"
+        id="zoom-ground"
+        src="assets/zoom-ground.mp4"
+        muted
+        playsinline
+        preload="auto"
+        aria-hidden="true"
+      ></video>
+      <video
+        class="stage-media stage-zoom"
+        id="zoom-upper"
+        src="assets/zoom-upper.mp4"
+        muted
+        playsinline
+        preload="auto"
+        aria-hidden="true"
+      ></video>
+
+      <div class="hud" id="hud">
+        <header class="hud-top">
+          <span class="wordmark-noir">NOIR</span>
+          <span class="wordmark-divider" aria-hidden="true"></span>
+          <span class="wordmark-sub">RESIDENCE</span>
+        </header>
+
+        <div class="hud-bottom">
+          <div class="caption-block" id="caption-block" aria-live="polite">
+            <p class="caption-eyebrow" id="caption-eyebrow">GROUND FLOOR</p>
+            <h1 class="caption-title" id="caption-title">The Glass Level</h1>
+            <p class="caption-line" id="caption-line">Full-height glass on three sides — the garden, the pool and the fire pit at arm's reach.</p>
+            <p class="scroll-hint" id="scroll-hint">SCROLL — EXPLORE THE FLOORS</p>
+          </div>
+
+          <nav class="chips" aria-label="Floor levels">
+            <button
+              type="button"
+              class="chip is-active"
+              id="chip-ground"
+              data-floor="ground"
+              aria-pressed="true"
+            >GROUND FLOOR</button>
+            <button
+              type="button"
+              class="chip"
+              id="chip-upper"
+              data-floor="upper"
+              aria-pressed="false"
+            >UPPER FLOOR</button>
+          </nav>
+        </div>
+      </div>
+    </div>
+
+    <!-- Step 3: Dollhouse scene -->
+    <div class="dollhouse-scene" id="dollhouse-scene" aria-hidden="true">
+      <div class="dollhouse-parallax" id="dollhouse-parallax">
+        <img
+          class="dollhouse-img"
+          id="dollhouse-img-ground"
+          src="assets/media-generation-noir-dollhouse-ground-bathroom-0-1bb41e86-0220-4688-afb6-ef8ad93d5005.webp"
+          alt="Noir Residence ground floor dollhouse cutaway showing open-plan living room, kitchen, dining area, and sectioned bathroom"
+          decoding="async"
+        >
+        <img
+          class="dollhouse-img"
+          id="dollhouse-img-upper"
+          src="assets/dollhouse-upper.webp"
+          alt="Noir Residence upper floor dollhouse cutaway showing master bedroom, study, sectioned bathroom, and balcony"
+          decoding="async"
+        >
+      </div>
+
+      <div class="scene-scrim" aria-hidden="true"></div>
+
+      <!-- Step 4C: preloaded dollhouse-to-room fly-in clips (hidden/paused at 0 until room click) -->
+      <video class="stage-media room-video" id="room-video-ground-living" src="assets/room-ground-living.mp4" muted playsinline preload="auto" aria-hidden="true"></video>
+      <video class="stage-media room-video" id="room-video-ground-kitchen" src="assets/room-ground-kitchen.mp4" muted playsinline preload="auto" aria-hidden="true"></video>
+      <video class="stage-media room-video" id="room-video-ground-dining" src="assets/room-ground-dining.mp4" muted playsinline preload="auto" aria-hidden="true"></video>
+      <video class="stage-media room-video" id="room-video-ground-bathroom" src="assets/room-ground-bathroom.mp4" muted playsinline preload="auto" aria-hidden="true"></video>
+      <video class="stage-media room-video" id="room-video-upper-bedroom" src="assets/room-upper-bedroom.mp4" muted playsinline preload="auto" aria-hidden="true"></video>
+      <video class="stage-media room-video" id="room-video-upper-study" src="assets/room-upper-study.mp4" muted playsinline preload="auto" aria-hidden="true"></video>
+      <video class="stage-media room-video" id="room-video-upper-bathroom" src="assets/room-upper-bathroom.mp4" muted playsinline preload="auto" aria-hidden="true"></video>
+      <video class="stage-media room-video" id="room-video-upper-balcony" src="assets/room-upper-balcony.mp4" muted playsinline preload="auto" aria-hidden="true"></video>
+
+      <div class="scene-ui">
+        <section class="scene-card" id="scene-card" tabindex="-1" aria-labelledby="scene-title">
+          <div class="scene-card-content" id="scene-card-content" aria-live="polite">
+            <p class="scene-eyebrow" id="scene-eyebrow">GROUND FLOOR</p>
+            <h2 class="scene-title" id="scene-title">The Glass Level</h2>
+            <p class="scene-body" id="scene-body">Full-height glass on three sides — the garden, the pool and the fire pit at arm's reach.</p>
+            <!-- PLACEHOLDER STAT ROW — descriptive only, no figures and no price; replace with real specs when supplied -->
+            <ul class="scene-stats" id="scene-stats" aria-label="Floor highlights">
+              <li class="scene-stat">GLASS ON THREE SIDES</li>
+              <li class="scene-stat">OPEN PLAN</li>
+              <li class="scene-stat">GARDEN LEVEL</li>
+            </ul>
+            <ul class="scene-rooms" id="scene-rooms" aria-label="Rooms on this floor">
+              <li class="scene-room"><button type="button" class="scene-room-btn" data-room="living">Living Room</button></li>
+              <li class="scene-room"><button type="button" class="scene-room-btn" data-room="kitchen">Kitchen</button></li>
+              <li class="scene-room"><button type="button" class="scene-room-btn" data-room="dining">Dining</button></li>
+              <li class="scene-room"><button type="button" class="scene-room-btn" data-room="bathroom">Bathroom</button></li>
+            </ul>
+          </div>
+
+          <button type="button" class="scene-back" id="scene-back">
+            <svg viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="216" y1="128" x2="40" y2="128"></line>
+              <polyline points="112 56 40 128 112 200"></polyline>
+            </svg>
+            <span>BACK TO FACADE</span>
+          </button>
+        </section>
+
+        <nav class="chips scene-chips" aria-label="Dollhouse floor levels">
+          <button
+            type="button"
+            class="chip"
+            id="scene-chip-ground"
+            data-floor="ground"
+            aria-pressed="false"
+          >GROUND FLOOR</button>
+          <button
+            type="button"
+            class="chip"
+            id="scene-chip-upper"
+            data-floor="upper"
+            aria-pressed="false"
+          >UPPER FLOOR</button>
+        </nav>
+      </div>
+
+      <!-- Step 4A: top-right close button, direct child of .dollhouse-scene -->
+      <button type="button" id="scene-close" class="scene-close" aria-label="Close — back to facade">
+        <svg viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="200" y1="56" x2="56" y2="200"></line>
+          <line x1="200" y1="200" x2="56" y2="56"></line>
+        </svg>
+      </button>
+    </div>
+
+    <!-- Step 4C: Room interior scene (sibling above .dollhouse-scene) -->
+    <div class="interior-scene" id="interior-scene" aria-hidden="true">
+      <img class="interior-img" id="interior-img-a" alt="" decoding="async">
+      <img class="interior-img" id="interior-img-b" alt="" decoding="async" aria-hidden="true">
+
+      <div class="interior-scrim" aria-hidden="true"></div>
+
+      <div class="interior-ui">
+        <div class="interior-bottom">
+          <section class="interior-label" id="interior-label" tabindex="-1" aria-labelledby="interior-title" aria-live="polite">
+            <p class="interior-eyebrow" id="interior-eyebrow">GROUND FLOOR</p>
+            <h2 class="interior-title" id="interior-title">Living Room</h2>
+          </section>
+
+          <nav class="chips interior-chips" id="interior-chips" aria-label="Rooms on this floor"></nav>
+        </div>
+      </div>
+
+      <button type="button" id="interior-close" class="scene-close" aria-label="Close — back to dollhouse">
+        <svg viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="200" y1="56" x2="56" y2="200"></line>
+          <line x1="200" y1="200" x2="56" y2="56"></line>
+        </svg>
+      </button>
+    </div>
+  </main>
+
+  <script src="libs/lenis.min.js"></script>
+  <script src="libs/gsap.min.js"></script>
+  <script src="libs/ScrollTrigger.min.js"></script>
+  <script>
+    (function () {
+      'use strict';
+
+      var FLOORS = {
+        ground: {
+          eyebrow: 'GROUND FLOOR',
+          title: 'The Glass Level',
+          line: "Full-height glass on three sides — the garden, the pool and the fire pit at arm's reach."
+        },
+        upper: {
+          eyebrow: 'UPPER FLOOR',
+          title: 'The Black Slab',
+          line: 'A black slab wrapped in glass — the private level, balconied over the terrace.'
+        }
+      };
+
+      /* Step 3 + 4C: dollhouse scene copy & room metadata derived from floor facts & visible rooms */
+      var SCENE_DETAILS = {
+        ground: {
+          stats: ['GLASS ON THREE SIDES', 'OPEN PLAN', 'GARDEN LEVEL'],
+          rooms: [
+            {
+              key: 'living',
+              label: 'Living Room',
+              alt: 'Noir Residence ground floor living room with dark architectural framing and garden view'
+            },
+            {
+              key: 'kitchen',
+              label: 'Kitchen',
+              alt: 'Noir Residence ground floor kitchen with minimalist dark cabinetry and island'
+            },
+            {
+              key: 'dining',
+              label: 'Dining',
+              alt: 'Noir Residence ground floor dining room framed in floor-to-ceiling black glass'
+            },
+            {
+              key: 'bathroom',
+              label: 'Bathroom',
+              alt: 'Noir Residence ground floor bathroom with monolithic dark stone finishes'
+            }
+          ]
+        },
+        upper: {
+          stats: ['PRIVATE LEVEL', 'BALCONY', 'GLASS WRAPPED'],
+          rooms: [
+            {
+              key: 'bedroom',
+              label: 'Master Bedroom',
+              alt: 'Noir Residence upper floor master bedroom with glass walls overlooking Sunset Valley'
+            },
+            {
+              key: 'study',
+              label: 'Study',
+              alt: 'Noir Residence upper floor study with dark millwork and panoramic glass'
+            },
+            {
+              key: 'bathroom',
+              label: 'Bathroom',
+              alt: 'Noir Residence upper floor bathroom with dark stone and natural light'
+            },
+            {
+              key: 'balcony',
+              label: 'Balcony',
+              alt: 'Noir Residence upper floor balcony terrace overlooking Sunset Valley'
+            }
+          ]
+        }
+      };
+
+      var html = document.documentElement;
+      var body = document.body;
+      var video = document.getElementById('hero-video');
+      var still = document.getElementById('still');
+      var captionBlock = document.getElementById('caption-block');
+      var captionEyebrow = document.getElementById('caption-eyebrow');
+      var captionTitle = document.getElementById('caption-title');
+      var captionLine = document.getElementById('caption-line');
+      var scrollHint = document.getElementById('scroll-hint');
+
+      var chips = {
+        ground: document.getElementById('chip-ground'),
+        upper: document.getElementById('chip-upper')
+      };
+
+      var outlines = {
+        ground: document.getElementById('outline-ground'),
+        upper: document.getElementById('outline-upper')
+      };
+
+      var dims = {
+        ground: document.getElementById('dim-ground'),
+        upper: document.getElementById('dim-upper')
+      };
+
+      var previews = {
+        ground: document.getElementById('preview-ground'),
+        upper: document.getElementById('preview-upper')
+      };
+
+      var hits = {
+        ground: document.getElementById('hit-ground'),
+        upper: document.getElementById('hit-upper')
+      };
+
+      /* Step 3 DOM refs */
+      var zoomVideos = {
+        ground: document.getElementById('zoom-ground'),
+        upper: document.getElementById('zoom-upper')
+      };
+      var dollhouseScene = document.getElementById('dollhouse-scene');
+      var dollhouseParallax = document.getElementById('dollhouse-parallax');
+      var dollhouseImages = {
+        ground: document.getElementById('dollhouse-img-ground'),
+        upper: document.getElementById('dollhouse-img-upper')
+      };
+      var sceneCard = document.getElementById('scene-card');
+      var sceneCardContent = document.getElementById('scene-card-content');
+      var sceneEyebrow = document.getElementById('scene-eyebrow');
+      var sceneTitle = document.getElementById('scene-title');
+      var sceneBody = document.getElementById('scene-body');
+      var sceneStats = document.getElementById('scene-stats');
+      var sceneRooms = document.getElementById('scene-rooms');
+      var sceneBackBtn = document.getElementById('scene-back');
+      var sceneCloseBtn = document.getElementById('scene-close');
+      var sceneChips = {
+        ground: document.getElementById('scene-chip-ground'),
+        upper: document.getElementById('scene-chip-upper')
+      };
+
+      /* Step 4C DOM refs */
+      var roomVideos = {
+        ground: {
+          living: document.getElementById('room-video-ground-living'),
+          kitchen: document.getElementById('room-video-ground-kitchen'),
+          dining: document.getElementById('room-video-ground-dining'),
+          bathroom: document.getElementById('room-video-ground-bathroom')
+        },
+        upper: {
+          bedroom: document.getElementById('room-video-upper-bedroom'),
+          study: document.getElementById('room-video-upper-study'),
+          bathroom: document.getElementById('room-video-upper-bathroom'),
+          balcony: document.getElementById('room-video-upper-balcony')
+        }
+      };
+      var interiorScene = document.getElementById('interior-scene');
+      var interiorImages = {
+        a: document.getElementById('interior-img-a'),
+        b: document.getElementById('interior-img-b')
+      };
+      var interiorLabel = document.getElementById('interior-label');
+      var interiorEyebrow = document.getElementById('interior-eyebrow');
+      var interiorTitle = document.getElementById('interior-title');
+      var interiorChips = document.getElementById('interior-chips');
+      var interiorCloseBtn = document.getElementById('interior-close');
+
+      var reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      var canParallax = !reducedMotion && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+
+      var isFrozen = false;
+      var activeFloor = 'ground';
+      var hoveredFloor = null;
+      var captionSwapTimer = null;
+      var snapTimer = null;
+      var isProgrammaticSnap = false;
+      var lenis = null;
+      var scrollTriggerInstance = null;
+
+      /* Step 3 state */
+      var isZooming = false;
+      var isSceneOpen = false;
+      var sceneFloor = 'ground';
+      var zoomHideTimer = null;
+      var sceneContentTimer = null;
+      var exitTimer = null;
+      var activeZoomCleanup = null;
+      var parallaxRaf = null;
+      var parallaxTargetX = 0;
+      var parallaxTargetY = 0;
+      var parallaxCurrentX = 0;
+      var parallaxCurrentY = 0;
+      var parallaxLastTime = 0;
+
+      /* Step 4C state */
+      var isRoomEntering = false;
+      var isInteriorOpen = false;
+      var interiorFloor = 'ground';
+      var interiorRoom = 'living';
+      var enteredRoomKey = null;
+      var activeInteriorSlot = 'a';
+      var interiorSwapRequestId = 0;
+      var roomEaseTimer = null;
+      var interiorSettleTimer = null;
+      var interiorLabelTimer = null;
+      var interiorExitTimer = null;
+      var activeRoomVideoCleanup = null;
+
+      function initStrokeLengths() {
+        Object.keys(outlines).forEach(function (key) {
+          var el = outlines[key];
+          var len = el.getTotalLength();
+          el.style.strokeDasharray = String(len);
+          el.style.strokeDashoffset = key === 'ground' ? '0' : String(len);
+        });
+      }
+
+      function applyFloorVisuals(floor, immediate) {
+        var other = floor === 'ground' ? 'upper' : 'ground';
+
+        dims[floor].classList.add('is-active');
+        dims[other].classList.remove('is-active');
+
+        outlines[floor].classList.add('is-active');
+        outlines[floor].style.strokeDashoffset = '0';
+        outlines[other].classList.remove('is-active');
+        outlines[other].style.strokeDashoffset = String(outlines[other].getTotalLength());
+
+        chips[floor].classList.add('is-active');
+        chips[floor].setAttribute('aria-pressed', 'true');
+        chips[other].classList.remove('is-active');
+        chips[other].setAttribute('aria-pressed', 'false');
+
+        hits[floor].classList.add('is-active');
+        hits[other].classList.remove('is-active');
+
+        scrollHint.classList.toggle('is-dimmed', floor === 'upper');
+
+        if (hoveredFloor && previews[hoveredFloor]) {
+          previews[hoveredFloor].classList.toggle('is-visible', hoveredFloor !== floor);
+        }
+
+        var copy = FLOORS[floor];
+        if (immediate || reducedMotion) {
+          captionEyebrow.textContent = copy.eyebrow;
+          captionTitle.textContent = copy.title;
+          captionLine.textContent = copy.line;
+          captionBlock.classList.remove('is-swapping');
+          return;
+        }
+
+        if (captionSwapTimer) {
+          clearTimeout(captionSwapTimer);
+        }
+        captionBlock.classList.add('is-swapping');
+        captionSwapTimer = setTimeout(function () {
+          captionEyebrow.textContent = copy.eyebrow;
+          captionTitle.textContent = copy.title;
+          captionLine.textContent = copy.line;
+          captionBlock.classList.remove('is-swapping');
+        }, 160);
+      }
+
+      function setFloor(nextFloor, immediate) {
+        if (nextFloor === activeFloor && !immediate) {
+          return;
+        }
+        activeFloor = nextFloor;
+        applyFloorVisuals(nextFloor, immediate);
+      }
+
+      function getMaxScroll() {
+        return Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+      }
+
+      function snapToFloor(targetFloor) {
+        if (!isFrozen || isZooming || isSceneOpen || !lenis) {
+          return;
+        }
+        if (snapTimer) {
+          clearTimeout(snapTimer);
+          snapTimer = null;
+        }
+        var targetY = targetFloor === 'upper' ? getMaxScroll() : 0;
+        if (Math.abs(window.scrollY - targetY) < 2) {
+          isProgrammaticSnap = false;
+          return;
+        }
+        isProgrammaticSnap = true;
+        lenis.scrollTo(targetY, {
+          duration: 0.45,
+          easing: function (t) {
+            return 1 - Math.pow(1 - t, 3);
+          },
+          onComplete: function () {
+            isProgrammaticSnap = false;
+          }
+        });
+      }
+
+      function initScrollSystem() {
+        gsap.registerPlugin(ScrollTrigger);
+
+        lenis = new Lenis({
+          duration: 0.5,
+          smoothWheel: true,
+          wheelMultiplier: 1,
+          touchMultiplier: 1.2,
+          respectReducedMotion: true
+        });
+
+        lenis.on('scroll', function () {
+          ScrollTrigger.update();
+        });
+
+        gsap.ticker.add(function (time) {
+          lenis.raf(time * 1000);
+        });
+        gsap.ticker.lagSmoothing(0);
+
+        scrollTriggerInstance = ScrollTrigger.create({
+          trigger: '#scroll-track',
+          start: 'top top',
+          end: 'bottom bottom',
+          onUpdate: function (self) {
+            if (!isFrozen || isZooming || isSceneOpen) {
+              return;
+            }
+            var p = self.progress;
+            var nextFloor = p >= 0.5 ? 'upper' : 'ground';
+            if (nextFloor !== activeFloor) {
+              setFloor(nextFloor, false);
+            }
+
+            if (isProgrammaticSnap) {
+              return;
+            }
+            if (snapTimer) {
+              clearTimeout(snapTimer);
+            }
+            if (p > 0.01 && p < 0.99) {
+              snapTimer = setTimeout(function () {
+                var currentP = scrollTriggerInstance ? scrollTriggerInstance.progress : p;
+                var dir = scrollTriggerInstance ? scrollTriggerInstance.direction : 1;
+                var target = 'ground';
+                if (dir > 0 && currentP > 0.06) {
+                  target = 'upper';
+                } else if (dir < 0 && currentP < 0.94) {
+                  target = 'ground';
+                } else {
+                  target = currentP >= 0.5 ? 'upper' : 'ground';
+                }
+                setFloor(target, false);
+                snapToFloor(target);
+              }, 80);
+            }
+          }
+        });
+
+        ScrollTrigger.refresh();
+      }
+
+      function freezeStage(skipFade) {
+        if (isFrozen) {
+          return;
+        }
+        isFrozen = true;
+
+        try {
+          video.pause();
+        } catch (e) {}
+
+        var hideVideo = function () {
+          video.classList.add('is-hidden');
+        };
+
+        if (skipFade || still.complete) {
+          hideVideo();
+        } else {
+          still.addEventListener('load', hideVideo, { once: true });
+        }
+
+        html.classList.remove('is-playing');
+        body.classList.remove('is-playing');
+        html.classList.add('is-frozen');
+        body.classList.add('is-frozen');
+
+        if (skipFade) {
+          document.getElementById('hud').style.transition = 'none';
+          document.getElementById('floor-svg').style.transition = 'none';
+          video.style.display = 'none';
+        }
+
+        window.scrollTo(0, 0);
+        applyFloorVisuals('ground', true);
+        initScrollSystem();
+      }
+
+      function setupChips() {
+        Object.keys(chips).forEach(function (key) {
+          chips[key].addEventListener('click', function () {
+            if (!isFrozen || isZooming || isSceneOpen) {
+              return;
+            }
+            setFloor(key, false);
+            snapToFloor(key);
+          });
+        });
+      }
+
+      function setupHoverPreviews() {
+        Object.keys(hits).forEach(function (key) {
+          var hit = hits[key];
+          hit.addEventListener('pointerenter', function (e) {
+            if (e.pointerType !== 'mouse') {
+              return;
+            }
+            hoveredFloor = key;
+            if (key !== activeFloor) {
+              previews[key].classList.add('is-visible');
+            }
+          });
+          hit.addEventListener('pointerleave', function () {
+            if (hoveredFloor === key) {
+              hoveredFloor = null;
+            }
+            previews[key].classList.remove('is-visible');
+          });
+        });
+      }
+
+      function setupVideoLifecycle() {
+        if (reducedMotion) {
+          freezeStage(true);
+          return;
+        }
+
+        video.addEventListener('ended', function () {
+          freezeStage(false);
+        }, { once: true });
+
+        video.addEventListener('error', function () {
+          freezeStage(true);
+        }, { once: true });
+
+        var playPromise = video.play();
+        if (playPromise && typeof playPromise.catch === 'function') {
+          playPromise.catch(function () {
+            freezeStage(true);
+          });
+        }
+      }
+
+      /* ===================================================================
+         Step 3 — Tap active floor -> zoom film -> dollhouse scene -> exit
+         =================================================================== */
+
+      function populateList(listEl, items, itemClass) {
+        listEl.textContent = '';
+        items.forEach(function (label) {
+          var li = document.createElement('li');
+          li.className = itemClass;
+          li.textContent = label;
+          listEl.appendChild(li);
+        });
+      }
+
+      function populateRoomButtons(listEl, rooms) {
+        listEl.textContent = '';
+        rooms.forEach(function (room) {
+          var li = document.createElement('li');
+          li.className = 'scene-room';
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'scene-room-btn';
+          btn.setAttribute('data-room', room.key);
+          btn.textContent = room.label;
+          li.appendChild(btn);
+          listEl.appendChild(li);
+        });
+      }
+
+      function applySceneContent(floor) {
+        var copy = FLOORS[floor];
+        var details = SCENE_DETAILS[floor];
+        sceneEyebrow.textContent = copy.eyebrow;
+        sceneTitle.textContent = copy.title;
+        sceneBody.textContent = copy.line;
+        populateList(sceneStats, details.stats, 'scene-stat');
+        populateRoomButtons(sceneRooms, details.rooms);
+      }
+
+      function setSceneFloor(floor, immediate) {
+        var other = floor === 'ground' ? 'upper' : 'ground';
+        sceneFloor = floor;
+
+        dollhouseImages[floor].classList.add('is-active');
+        dollhouseImages[floor].removeAttribute('aria-hidden');
+        dollhouseImages[other].classList.remove('is-active');
+        dollhouseImages[other].setAttribute('aria-hidden', 'true');
+
+        sceneChips[floor].classList.add('is-active');
+        sceneChips[floor].setAttribute('aria-pressed', 'true');
+        sceneChips[other].classList.remove('is-active');
+        sceneChips[other].setAttribute('aria-pressed', 'false');
+
+        if (sceneContentTimer) {
+          clearTimeout(sceneContentTimer);
+          sceneContentTimer = null;
+        }
+
+        if (immediate || reducedMotion) {
+          applySceneContent(floor);
+          sceneCardContent.classList.remove('is-swapping');
+          return;
+        }
+
+        sceneCardContent.classList.add('is-swapping');
+        sceneContentTimer = setTimeout(function () {
+          applySceneContent(floor);
+          sceneCardContent.classList.remove('is-swapping');
+          sceneContentTimer = null;
+        }, 140);
+      }
+
+      function stopAndResetZoomVideos() {
+        if (activeZoomCleanup) {
+          activeZoomCleanup();
+          activeZoomCleanup = null;
+        }
+        Object.keys(zoomVideos).forEach(function (key) {
+          var zv = zoomVideos[key];
+          zv.classList.remove('is-active');
+          try {
+            zv.pause();
+            zv.currentTime = 0;
+          } catch (e) {}
+        });
+      }
+
+      function openDollhouseScene(floor, immediate) {
+        if (zoomHideTimer) {
+          clearTimeout(zoomHideTimer);
+          zoomHideTimer = null;
+        }
+
+        isZooming = false;
+        isSceneOpen = true;
+        setSceneFloor(floor, true);
+
+        dollhouseScene.classList.remove('is-exiting');
+        dollhouseScene.setAttribute('aria-hidden', 'false');
+        dollhouseScene.classList.add('is-active');
+
+        /* Focus the scene card once the scene opens */
+        sceneCard.focus({ preventScroll: true });
+
+        var swapDelay = (immediate || reducedMotion) ? 0 : 220;
+        zoomHideTimer = setTimeout(function () {
+          stopAndResetZoomVideos();
+          html.classList.remove('is-zooming');
+          body.classList.remove('is-zooming');
+          zoomHideTimer = null;
+        }, swapDelay);
+      }
+
+      function enterDollhouse(floor) {
+        if (!isFrozen || isZooming || isSceneOpen || floor !== activeFloor) {
+          return;
+        }
+
+        if (snapTimer) {
+          clearTimeout(snapTimer);
+          snapTimer = null;
+        }
+        if (captionSwapTimer) {
+          clearTimeout(captionSwapTimer);
+          captionSwapTimer = null;
+        }
+        if (exitTimer) {
+          clearTimeout(exitTimer);
+          exitTimer = null;
+        }
+        if (zoomHideTimer) {
+          clearTimeout(zoomHideTimer);
+          zoomHideTimer = null;
+        }
+
+        hoveredFloor = null;
+        previews.ground.classList.remove('is-visible');
+        previews.upper.classList.remove('is-visible');
+
+        /* Ensure facade fade-out transitions run even if Step 1 skipped video fade */
+        if (!reducedMotion) {
+          document.getElementById('hud').style.transition = '';
+          document.getElementById('floor-svg').style.transition = '';
+        }
+
+        isZooming = true;
+        sceneFloor = floor;
+
+        html.classList.remove('is-scene-exiting');
+        body.classList.remove('is-scene-exiting');
+        html.classList.add('is-scene-open', 'is-zooming');
+        body.classList.add('is-scene-open', 'is-zooming');
+
+        if (lenis) {
+          lenis.stop();
+        }
+
+        if (reducedMotion) {
+          openDollhouseScene(floor, true);
+          return;
+        }
+
+        var zv = zoomVideos[floor];
+        if (!zv || zv.error) {
+          openDollhouseScene(floor, true);
+          return;
+        }
+
+        stopAndResetZoomVideos();
+
+        var settled = false;
+        var finishZoom = function (fromError) {
+          if (settled) {
+            return;
+          }
+          settled = true;
+          if (activeZoomCleanup) {
+            activeZoomCleanup();
+            activeZoomCleanup = null;
+          }
+          openDollhouseScene(floor, fromError);
+        };
+
+        var onEnded = function () { finishZoom(false); };
+        var onError = function () { finishZoom(true); };
+
+        activeZoomCleanup = function () {
+          zv.removeEventListener('ended', onEnded);
+          zv.removeEventListener('error', onError);
+        };
+
+        zv.addEventListener('ended', onEnded);
+        zv.addEventListener('error', onError);
+
+        try {
+          zv.currentTime = 0;
+        } catch (e) {}
+
+        zv.classList.add('is-active');
+
+        var playPromise = zv.play();
+        if (playPromise && typeof playPromise.catch === 'function') {
+          playPromise.catch(function () {
+            finishZoom(true);
+          });
+        }
+      }
+
+      function stopParallax() {
+        if (parallaxRaf) {
+          cancelAnimationFrame(parallaxRaf);
+          parallaxRaf = null;
+        }
+        parallaxTargetX = 0;
+        parallaxTargetY = 0;
+        parallaxCurrentX = 0;
+        parallaxCurrentY = 0;
+        parallaxLastTime = 0;
+        if (dollhouseParallax && canParallax) {
+          dollhouseParallax.style.transform = 'translate3d(0, 0, 0) scale(1.05)';
+        }
+      }
+
+      function stepParallax(now) {
+        if (!isSceneOpen || isRoomEntering || isInteriorOpen || !canParallax) {
+          parallaxRaf = null;
+          return;
+        }
+
+        var dt = parallaxLastTime ? Math.min(0.05, (now - parallaxLastTime) / 1000) : 0.016;
+        parallaxLastTime = now;
+
+        var alpha = 1 - Math.exp(-6.5 * dt);
+        parallaxCurrentX += (parallaxTargetX - parallaxCurrentX) * alpha;
+        parallaxCurrentY += (parallaxTargetY - parallaxCurrentY) * alpha;
+
+        dollhouseParallax.style.transform =
+          'translate3d(' + parallaxCurrentX.toFixed(2) + 'px, ' + parallaxCurrentY.toFixed(2) + 'px, 0) scale(1.05)';
+
+        if (
+          Math.abs(parallaxTargetX - parallaxCurrentX) > 0.02 ||
+          Math.abs(parallaxTargetY - parallaxCurrentY) > 0.02
+        ) {
+          parallaxRaf = requestAnimationFrame(stepParallax);
+        } else {
+          parallaxCurrentX = parallaxTargetX;
+          parallaxCurrentY = parallaxTargetY;
+          dollhouseParallax.style.transform =
+            'translate3d(' + parallaxCurrentX.toFixed(2) + 'px, ' + parallaxCurrentY.toFixed(2) + 'px, 0) scale(1.05)';
+          parallaxRaf = null;
+          parallaxLastTime = 0;
+        }
+      }
+
+      function setupParallax() {
+        if (!canParallax) {
+          return;
+        }
+
+        dollhouseScene.addEventListener('pointermove', function (e) {
+          if (!isSceneOpen || isRoomEntering || isInteriorOpen || (e.pointerType && e.pointerType !== 'mouse')) {
+            return;
+          }
+          var w = window.innerWidth || 1;
+          var h = window.innerHeight || 1;
+          var nx = Math.max(-1, Math.min(1, (e.clientX / w) * 2 - 1));
+          var ny = Math.max(-1, Math.min(1, (e.clientY / h) * 2 - 1));
+          parallaxTargetX = -nx * 5.5;
+          parallaxTargetY = -ny * 5.5;
+          if (!parallaxRaf) {
+            parallaxLastTime = 0;
+            parallaxRaf = requestAnimationFrame(stepParallax);
+          }
+        });
+
+        dollhouseScene.addEventListener('pointerleave', function () {
+          if (!isSceneOpen || isRoomEntering || isInteriorOpen) {
+            return;
+          }
+          parallaxTargetX = 0;
+          parallaxTargetY = 0;
+          if (!parallaxRaf) {
+            parallaxLastTime = 0;
+            parallaxRaf = requestAnimationFrame(stepParallax);
+          }
+        });
+      }
+
+      function exitDollhouse(viaKeyboard) {
+        if (!isSceneOpen || isRoomEntering || isInteriorOpen) {
+          return;
+        }
+
+        isSceneOpen = false;
+        isZooming = false;
+
+        if (zoomHideTimer) {
+          clearTimeout(zoomHideTimer);
+          zoomHideTimer = null;
+        }
+        if (sceneContentTimer) {
+          clearTimeout(sceneContentTimer);
+          sceneContentTimer = null;
+        }
+        if (exitTimer) {
+          clearTimeout(exitTimer);
+          exitTimer = null;
+        }
+
+        stopAndResetZoomVideos();
+        stopParallax();
+
+        /* Step 4A: land on the floor currently viewed in the scene, not the pre-entry floor */
+        activeFloor = sceneFloor;
+
+        /* Move focus out of the scene before hiding it from assistive tech */
+        if (viaKeyboard) {
+          chips[activeFloor].focus({ preventScroll: true });
+        } else {
+          sceneBackBtn.blur();
+          sceneCloseBtn.blur();
+        }
+
+        /* Restore Step 2 facade floor state for the viewed floor before crossfading back */
+        hoveredFloor = null;
+        previews.ground.classList.remove('is-visible');
+        previews.upper.classList.remove('is-visible');
+        applyFloorVisuals(activeFloor, true);
+
+        dollhouseScene.classList.add('is-exiting');
+        dollhouseScene.classList.remove('is-active');
+        dollhouseScene.setAttribute('aria-hidden', 'true');
+
+        html.classList.add('is-scene-exiting');
+        body.classList.add('is-scene-exiting');
+        html.classList.remove('is-scene-open', 'is-zooming');
+        body.classList.remove('is-scene-open', 'is-zooming');
+
+        /* Snap scroll position instantaneously to the viewed floor and unlock */
+        isProgrammaticSnap = true;
+        var targetY = activeFloor === 'upper' ? getMaxScroll() : 0;
+        window.scrollTo(0, targetY);
+        if (lenis) {
+          lenis.start();
+          lenis.scrollTo(targetY, { immediate: true, force: true });
+        }
+        if (typeof ScrollTrigger !== 'undefined' && scrollTriggerInstance) {
+          ScrollTrigger.refresh();
+        }
+        window.scrollTo(0, targetY);
+
+        requestAnimationFrame(function () {
+          isProgrammaticSnap = false;
+        });
+
+        var exitDuration = reducedMotion ? 0 : 340;
+        exitTimer = setTimeout(function () {
+          dollhouseScene.classList.remove('is-exiting');
+          html.classList.remove('is-scene-exiting');
+          body.classList.remove('is-scene-exiting');
+          exitTimer = null;
+        }, exitDuration);
+      }
+
+      /* ===================================================================
+         Step 4C — Room fly-in clip -> Interior scene -> Back to dollhouse
+         =================================================================== */
+
+      function getRoomMeta(floor, roomKey) {
+        var details = SCENE_DETAILS[floor];
+        if (!details) {
+          return null;
+        }
+        for (var i = 0; i < details.rooms.length; i++) {
+          if (details.rooms[i].key === roomKey) {
+            return details.rooms[i];
+          }
+        }
+        return null;
+      }
+
+      function interiorImgSrc(floor, roomKey) {
+        return 'assets/interior-' + floor + '-' + roomKey + '.webp';
+      }
+
+      function stopAndResetRoomVideos() {
+        if (activeRoomVideoCleanup) {
+          activeRoomVideoCleanup();
+          activeRoomVideoCleanup = null;
+        }
+        Object.keys(roomVideos).forEach(function (floorKey) {
+          var floorMap = roomVideos[floorKey];
+          Object.keys(floorMap).forEach(function (roomKey) {
+            var rv = floorMap[roomKey];
+            if (!rv) {
+              return;
+            }
+            rv.classList.remove('is-active');
+            try {
+              rv.pause();
+              rv.currentTime = 0;
+            } catch (e) {}
+          });
+        });
+      }
+
+      function buildInteriorChips(floor, activeRoomKey) {
+        var rooms = SCENE_DETAILS[floor].rooms;
+        interiorChips.textContent = '';
+        rooms.forEach(function (room) {
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'chip' + (room.key === activeRoomKey ? ' is-active' : '');
+          btn.setAttribute('data-room', room.key);
+          btn.setAttribute('aria-pressed', room.key === activeRoomKey ? 'true' : 'false');
+          btn.textContent = room.label;
+          interiorChips.appendChild(btn);
+        });
+      }
+
+      function updateInteriorChipState(activeRoomKey) {
+        var buttons = interiorChips.querySelectorAll('.chip');
+        for (var i = 0; i < buttons.length; i++) {
+          var isMatch = buttons[i].getAttribute('data-room') === activeRoomKey;
+          buttons[i].classList.toggle('is-active', isMatch);
+          buttons[i].setAttribute('aria-pressed', isMatch ? 'true' : 'false');
+        }
+      }
+
+      function updateInteriorLabel(floor, roomLabel, immediate) {
+        if (interiorLabelTimer) {
+          clearTimeout(interiorLabelTimer);
+          interiorLabelTimer = null;
+        }
+
+        var eyebrowText = FLOORS[floor].eyebrow;
+        if (immediate || reducedMotion) {
+          interiorEyebrow.textContent = eyebrowText;
+          interiorTitle.textContent = roomLabel;
+          interiorLabel.classList.remove('is-swapping');
+          return;
+        }
+
+        interiorLabel.classList.add('is-swapping');
+        interiorLabelTimer = setTimeout(function () {
+          interiorEyebrow.textContent = eyebrowText;
+          interiorTitle.textContent = roomLabel;
+          interiorLabel.classList.remove('is-swapping');
+          interiorLabelTimer = null;
+        }, 140);
+      }
+
+      function setInteriorRoom(roomKey, immediate) {
+        if (!isInteriorOpen || roomKey === interiorRoom) {
+          return;
+        }
+        var meta = getRoomMeta(interiorFloor, roomKey);
+        if (!meta) {
+          return;
+        }
+
+        interiorRoom = roomKey;
+        updateInteriorChipState(roomKey);
+        updateInteriorLabel(interiorFloor, meta.label, immediate);
+
+        var nextSlot = activeInteriorSlot === 'a' ? 'b' : 'a';
+        var nextImg = interiorImages[nextSlot];
+        var prevImg = interiorImages[activeInteriorSlot];
+        var src = interiorImgSrc(interiorFloor, roomKey);
+        var reqId = ++interiorSwapRequestId;
+
+        var commitImageSwap = function () {
+          if (reqId !== interiorSwapRequestId || !isInteriorOpen) {
+            return;
+          }
+          activeInteriorSlot = nextSlot;
+          nextImg.classList.add('is-active');
+          nextImg.removeAttribute('aria-hidden');
+          prevImg.classList.remove('is-active');
+          prevImg.setAttribute('aria-hidden', 'true');
+        };
+
+        nextImg.alt = meta.alt;
+        nextImg.onload = null;
+        nextImg.onerror = null;
+
+        if (nextImg.getAttribute('src') === src && nextImg.complete && nextImg.naturalWidth > 0) {
+          commitImageSwap();
+        } else {
+          nextImg.onload = commitImageSwap;
+          nextImg.onerror = commitImageSwap;
+          nextImg.src = src;
+          if (nextImg.complete && nextImg.naturalWidth > 0) {
+            commitImageSwap();
+          }
+        }
+      }
+
+      function restoreDollhouseUnderneath() {
+        stopAndResetRoomVideos();
+        dollhouseScene.classList.remove('is-entering-room');
+        parallaxTargetX = 0;
+        parallaxTargetY = 0;
+        parallaxCurrentX = 0;
+        parallaxCurrentY = 0;
+        parallaxLastTime = 0;
+        if (dollhouseParallax) {
+          dollhouseParallax.style.transform = canParallax ? 'translate3d(0, 0, 0) scale(1.05)' : '';
+        }
+        isRoomEntering = false;
+      }
+
+      function openInteriorScene(floor, roomKey, immediate) {
+        var meta = getRoomMeta(floor, roomKey);
+        if (!meta) {
+          restoreDollhouseUnderneath();
+          return;
+        }
+
+        if (interiorSettleTimer) {
+          clearTimeout(interiorSettleTimer);
+          interiorSettleTimer = null;
+        }
+        if (interiorExitTimer) {
+          clearTimeout(interiorExitTimer);
+          interiorExitTimer = null;
+        }
+
+        interiorFloor = floor;
+        interiorRoom = roomKey;
+        isInteriorOpen = true;
+        interiorSwapRequestId++;
+
+        var activeImg = interiorImages[activeInteriorSlot];
+        var otherSlot = activeInteriorSlot === 'a' ? 'b' : 'a';
+        var otherImg = interiorImages[otherSlot];
+        var src = interiorImgSrc(floor, roomKey);
+
+        activeImg.onload = null;
+        activeImg.onerror = null;
+        if (activeImg.getAttribute('src') !== src) {
+          activeImg.src = src;
+        }
+        activeImg.alt = meta.alt;
+        activeImg.classList.add('is-active');
+        activeImg.removeAttribute('aria-hidden');
+
+        otherImg.onload = null;
+        otherImg.onerror = null;
+        otherImg.classList.remove('is-active');
+        otherImg.setAttribute('aria-hidden', 'true');
+
+        updateInteriorLabel(floor, meta.label, true);
+        buildInteriorChips(floor, roomKey);
+
+        interiorScene.classList.remove('is-exiting');
+        interiorScene.setAttribute('aria-hidden', 'false');
+        interiorScene.classList.add('is-active');
+        dollhouseScene.setAttribute('aria-hidden', 'true');
+
+        /* Consistent with Step 3 card focus: focus the interior label region */
+        interiorLabel.focus({ preventScroll: true });
+
+        var settleDelay = (immediate || reducedMotion) ? 0 : 220;
+        interiorSettleTimer = setTimeout(function () {
+          restoreDollhouseUnderneath();
+          interiorSettleTimer = null;
+        }, settleDelay);
+      }
+
+      function enterRoom(floor, roomKey) {
+        if (!isSceneOpen || isRoomEntering || isInteriorOpen) {
+          return;
+        }
+        var meta = getRoomMeta(floor, roomKey);
+        if (!meta) {
+          return;
+        }
+
+        if (roomEaseTimer) {
+          clearTimeout(roomEaseTimer);
+          roomEaseTimer = null;
+        }
+        if (interiorSettleTimer) {
+          clearTimeout(interiorSettleTimer);
+          interiorSettleTimer = null;
+        }
+        if (interiorExitTimer) {
+          clearTimeout(interiorExitTimer);
+          interiorExitTimer = null;
+        }
+
+        isRoomEntering = true;
+        enteredRoomKey = roomKey;
+
+        /* Preload the landing interior still while the fly-in plays */
+        var preloadImg = interiorImages[activeInteriorSlot];
+        preloadImg.src = interiorImgSrc(floor, roomKey);
+        preloadImg.alt = meta.alt;
+
+        if (parallaxRaf) {
+          cancelAnimationFrame(parallaxRaf);
+          parallaxRaf = null;
+        }
+        parallaxTargetX = 0;
+        parallaxTargetY = 0;
+        parallaxCurrentX = 0;
+        parallaxCurrentY = 0;
+        parallaxLastTime = 0;
+
+        if (reducedMotion) {
+          openInteriorScene(floor, roomKey, true);
+          return;
+        }
+
+        /* Fade dollhouse UI and ease parallax to identity (scale 1) before starting frame 0 */
+        dollhouseScene.classList.add('is-entering-room');
+        if (canParallax && dollhouseParallax) {
+          void dollhouseParallax.offsetWidth;
+          dollhouseParallax.style.transform = 'translate3d(0, 0, 0) scale(1)';
+        }
+
+        roomEaseTimer = setTimeout(function () {
+          roomEaseTimer = null;
+          if (!isSceneOpen) {
+            restoreDollhouseUnderneath();
+            return;
+          }
+
+          var rv = roomVideos[floor] && roomVideos[floor][roomKey];
+          if (!rv || rv.error) {
+            openInteriorScene(floor, roomKey, true);
+            return;
+          }
+
+          stopAndResetRoomVideos();
+
+          var settled = false;
+          var finishRoomVideo = function (fromError) {
+            if (settled) {
+              return;
+            }
+            settled = true;
+            if (activeRoomVideoCleanup) {
+              activeRoomVideoCleanup();
+              activeRoomVideoCleanup = null;
+            }
+            openInteriorScene(floor, roomKey, fromError);
+          };
+
+          var onEnded = function () { finishRoomVideo(false); };
+          var onError = function () { finishRoomVideo(true); };
+
+          activeRoomVideoCleanup = function () {
+            rv.removeEventListener('ended', onEnded);
+            rv.removeEventListener('error', onError);
+          };
+
+          rv.addEventListener('ended', onEnded);
+          rv.addEventListener('error', onError);
+
+          try {
+            rv.currentTime = 0;
+          } catch (e) {}
+
+          rv.classList.add('is-active');
+
+          var playPromise = rv.play();
+          if (playPromise && typeof playPromise.catch === 'function') {
+            playPromise.catch(function () {
+              finishRoomVideo(true);
+            });
+          }
+        }, 290);
+      }
+
+      function exitInterior(viaKeyboard) {
+        if (!isInteriorOpen) {
+          return;
+        }
+
+        isInteriorOpen = false;
+        interiorSwapRequestId++;
+
+        if (interiorSettleTimer) {
+          clearTimeout(interiorSettleTimer);
+          interiorSettleTimer = null;
+        }
+        if (interiorLabelTimer) {
+          clearTimeout(interiorLabelTimer);
+          interiorLabelTimer = null;
+        }
+        if (interiorExitTimer) {
+          clearTimeout(interiorExitTimer);
+          interiorExitTimer = null;
+        }
+
+        /* Ensure dollhouse underneath is fully restored on the same floor */
+        restoreDollhouseUnderneath();
+        dollhouseScene.setAttribute('aria-hidden', 'false');
+
+        /* Return focus sensibly to the entered room button (or the card) */
+        var targetRoomBtn = enteredRoomKey
+          ? sceneRooms.querySelector('.scene-room-btn[data-room="' + enteredRoomKey + '"]')
+          : null;
+        if (viaKeyboard) {
+          (targetRoomBtn || sceneCard).focus({ preventScroll: true });
+        } else {
+          interiorCloseBtn.blur();
+          sceneCard.focus({ preventScroll: true });
+        }
+
+        interiorScene.classList.add('is-exiting');
+        interiorScene.classList.remove('is-active');
+        interiorScene.setAttribute('aria-hidden', 'true');
+
+        var exitDuration = reducedMotion ? 0 : 290;
+        interiorExitTimer = setTimeout(function () {
+          interiorScene.classList.remove('is-exiting');
+          interiorExitTimer = null;
+        }, exitDuration);
+      }
+
+      function setupFloorEntry() {
+        Object.keys(hits).forEach(function (key) {
+          hits[key].addEventListener('click', function () {
+            enterDollhouse(key);
+          });
+        });
+      }
+
+      function setupSceneControls() {
+        Object.keys(sceneChips).forEach(function (key) {
+          sceneChips[key].addEventListener('click', function () {
+            if (!isSceneOpen || isRoomEntering || isInteriorOpen || key === sceneFloor) {
+              return;
+            }
+            setSceneFloor(key, false);
+          });
+        });
+
+        sceneRooms.addEventListener('click', function (e) {
+          var btn = e.target.closest('.scene-room-btn');
+          if (!btn || !isSceneOpen || isRoomEntering || isInteriorOpen) {
+            return;
+          }
+          var roomKey = btn.getAttribute('data-room');
+          if (roomKey) {
+            enterRoom(sceneFloor, roomKey);
+          }
+        });
+
+        sceneBackBtn.addEventListener('click', function (e) {
+          if (!isSceneOpen || isRoomEntering || isInteriorOpen) {
+            return;
+          }
+          exitDollhouse(e.detail === 0);
+        });
+
+        sceneCloseBtn.addEventListener('click', function (e) {
+          if (!isSceneOpen || isRoomEntering || isInteriorOpen) {
+            return;
+          }
+          exitDollhouse(e.detail === 0);
+        });
+
+        interiorChips.addEventListener('click', function (e) {
+          var chip = e.target.closest('.chip');
+          if (!chip || !isInteriorOpen) {
+            return;
+          }
+          var roomKey = chip.getAttribute('data-room');
+          if (roomKey && roomKey !== interiorRoom) {
+            setInteriorRoom(roomKey, false);
+          }
+        });
+
+        interiorCloseBtn.addEventListener('click', function (e) {
+          exitInterior(e.detail === 0);
+        });
+
+        window.addEventListener('keydown', function (e) {
+          if (e.key !== 'Escape') {
+            return;
+          }
+          if (isInteriorOpen) {
+            e.preventDefault();
+            exitInterior(true);
+            return;
+          }
+          if (isRoomEntering) {
+            e.preventDefault();
+            return;
+          }
+          if (isSceneOpen) {
+            e.preventDefault();
+            exitDollhouse(true);
+          }
+        });
+      }
+
+      window.addEventListener('resize', function () {
+        if (lenis) {
+          lenis.resize();
+        }
+        if (typeof ScrollTrigger !== 'undefined' && scrollTriggerInstance) {
+          ScrollTrigger.refresh();
+        }
+      });
+
+      initStrokeLengths();
+      setupChips();
+      setupHoverPreviews();
+      setupFloorEntry();
+      setupSceneControls();
+      setupParallax();
+      setupVideoLifecycle();
+    })();
+  </script>
+</body>
+</html>

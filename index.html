@@ -189,6 +189,12 @@
       stroke-opacity: 1;
     }
 
+    /* Step 6: disable CSS highlight transitions while Segment A scroll interpolation owns the polygons */
+    .floor-svg.is-scroll-driving .floor-dim,
+    .floor-svg.is-scroll-driving .floor-outline {
+      transition: none;
+    }
+
     .floor-hit {
       fill: transparent;
       stroke: none;
@@ -2070,20 +2076,22 @@
       var hoveredFloor = null;
       var outlineLengths = { ground: 0, upper: 0 };
       var captionSwapTimer = null;
-      var snapTimer = null;
-      var settleSnapTimer = null;
       var lenis = null;
       var scrollTriggerInstance = null;
 
-      /* Step 5 scroll-driven journey state */
+      /* Step 5 & 6 scroll-driven journey state */
       var layer = 'facade';
       var currentYVh = 0;
       var sceneFloor = 'ground';
       var chosenRoom = SCENE_DETAILS.ground.featuredRoom;
       var pendingEntryFloor = null;
+      var facadeReentryYVh = null;
       var isJourneyAnimating = false;
       var journeyAnimToken = 0;
       var pendingScrub = null;
+      var heroSkipWheelAccum = 0;
+      var heroSkipTouchStartY = null;
+      var heroSkipCleanup = null;
 
       /* Preload tracking — deferred until user intent so cold load stays lean */
       var userIntentSeen = false;
@@ -2137,6 +2145,10 @@
 
       /* Single highlight renderer: hover moves the full whitish highlight; chips/caption follow activeFloor */
       function renderFloorHighlight() {
+        /* Scroll interpolation owns Segment A polygons while .is-scroll-driving is active */
+        if (floorSvg.classList.contains('is-scroll-driving')) {
+          return;
+        }
         var highlightFloor = hoveredFloor || activeFloor;
         ['ground', 'upper'].forEach(function (f) {
           var isHighlighted = f === highlightFloor;
@@ -2146,6 +2158,54 @@
             ? '0'
             : String(outlineLengths[f] || outlines[f].getTotalLength());
         });
+      }
+
+      /* Step 6: proportional Segment A highlight interpolation (p in 0..1 across 0..100 dvh) */
+      function applyFacadeScrollInterpolation(p) {
+        var clamped = Math.max(0, Math.min(1, p));
+        var gLen = outlineLengths.ground || outlines.ground.getTotalLength();
+        var uLen = outlineLengths.upper || outlines.upper.getTotalLength();
+
+        floorSvg.classList.add('is-scroll-driving');
+
+        outlines.ground.style.fillOpacity = String(1 - clamped);
+        outlines.ground.style.strokeOpacity = String(1 - clamped);
+        outlines.ground.style.strokeDashoffset = String(gLen * clamped);
+
+        outlines.upper.style.fillOpacity = String(clamped);
+        outlines.upper.style.strokeOpacity = String(clamped);
+        outlines.upper.style.strokeDashoffset = String(uLen * (1 - clamped));
+
+        dims.ground.style.fillOpacity = String(0.28 * clamped);
+        dims.upper.style.fillOpacity = String(0.28 * (1 - clamped));
+      }
+
+      /* Drop scroll-driven inline styles so discrete hover/re-entry/reduced-motion highlight takes over */
+      function clearFacadeScrollInterpolation() {
+        floorSvg.classList.remove('is-scroll-driving');
+
+        ['ground', 'upper'].forEach(function (f) {
+          outlines[f].style.fillOpacity = '';
+          outlines[f].style.strokeOpacity = '';
+          outlines[f].style.strokeDashoffset = '';
+          dims[f].style.fillOpacity = '';
+        });
+      }
+
+      /* Sync facade floor highlight: scroll interpolation owns it unless hovering, reduced-motion, or re-entry hold */
+      function syncFacadeHighlight() {
+        if (
+          layer === 'facade' &&
+          !hoveredFloor &&
+          !reducedMotion &&
+          !pendingEntryFloor &&
+          facadeReentryYVh === null
+        ) {
+          applyFacadeScrollInterpolation(currentYVh / 100);
+          return;
+        }
+        clearFacadeScrollInterpolation();
+        renderFloorHighlight();
       }
 
       function applyFloorVisuals(floor, immediate) {
@@ -2309,24 +2369,12 @@
         return 1 - Math.pow(1 - t, 3);
       }
 
-      function clearSnapTimers() {
-        if (snapTimer) {
-          clearTimeout(snapTimer);
-          snapTimer = null;
-        }
-        if (settleSnapTimer) {
-          clearTimeout(settleSnapTimer);
-          settleSnapTimer = null;
-        }
-      }
-
       function journeyTo(dvh, opts) {
         if (!isFrozen || !lenis) {
           return;
         }
         markUserIntent();
         opts = opts || {};
-        clearSnapTimers();
 
         var clampedY = Math.max(0, Math.min(JOURNEY_VH, dvh));
         var targetPx = yToPx(clampedY);
@@ -2457,14 +2505,24 @@
           pendingScrub = null;
 
           if (prevLayer !== 'facade') {
-            /* Step 4A semantics: crossing back into facade lands on the viewed floor */
+            /* Step 4A + Step 6 re-entry rule: land discretely on viewed floor and hold until scroll moves >= 2dvh */
+            facadeReentryYVh = currentYVh;
+            clearFacadeScrollInterpolation();
             setFloor(sceneFloor, true);
-          } else if (!pendingEntryFloor) {
-            var nextFloor = currentYVh < 50 ? 'ground' : 'upper';
-            if (nextFloor !== activeFloor) {
-              setFloor(nextFloor, false);
+          } else {
+            if (facadeReentryYVh !== null && Math.abs(currentYVh - facadeReentryYVh) >= 2) {
+              facadeReentryYVh = null;
+            }
+            if (!pendingEntryFloor && facadeReentryYVh === null) {
+              var nextFloor = currentYVh < 50 ? 'ground' : 'upper';
+              if (nextFloor !== activeFloor) {
+                /* Immediate midpoint switch: copy/chips swap cleanly without fade-timer lag */
+                setFloor(nextFloor, true);
+              }
             }
           }
+
+          syncFacadeHighlight();
 
           html.classList.remove('is-entering', 'is-scene-open');
           body.classList.remove('is-entering', 'is-scene-open');
@@ -2485,6 +2543,8 @@
           return;
         }
 
+        facadeReentryYVh = null;
+
         /* Crossing upward from facade into Segment B+: latch floor & featured room */
         if (prevLayer === 'facade') {
           /* Derive Segment A selection at the boundary (min(y, 100)) so scroll jumps do not latch stale activeFloor */
@@ -2500,6 +2560,7 @@
           primeFloorAssets(sceneFloor);
           primeRoomAssets(sceneFloor);
           hoveredFloor = null;
+          clearFacadeScrollInterpolation();
           renderFloorHighlight();
           if (!reducedMotion) {
             hudEl.style.transition = '';
@@ -2724,6 +2785,7 @@
           if (isJourneyAnimating) {
             journeyAnimToken++;
             isJourneyAnimating = false;
+            pendingEntryFloor = null;
           }
         };
         window.addEventListener('wheel', cancelJourneyOnUserInput, { passive: true });
@@ -2758,72 +2820,9 @@
             if (!isFrozen || isAmenityOpen) {
               return;
             }
+            /* Step 6: pure scroll-position state derivation — no snapping anywhere */
             var yVh = self.progress * JOURNEY_VH;
             updateJourney(yVh);
-
-            if (isJourneyAnimating || isOverlayOpen) {
-              return;
-            }
-
-            clearSnapTimers();
-
-            /* Segment A 80ms-debounce snap between 0 and 100 dvh */
-            if (yVh <= 100) {
-              if (yVh > 1 && yVh < 99) {
-                snapTimer = setTimeout(function () {
-                  snapTimer = null;
-                  if (!isFrozen || isAmenityOpen || isJourneyAnimating || isOverlayOpen) {
-                    return;
-                  }
-                  var curY = scrollTriggerInstance ? scrollTriggerInstance.progress * JOURNEY_VH : yVh;
-                  if (curY > 100) {
-                    return;
-                  }
-                  var dir = scrollTriggerInstance ? scrollTriggerInstance.direction : 1;
-                  var targetFloor = 'ground';
-                  if (dir > 0 && curY > 6) {
-                    targetFloor = 'upper';
-                  } else if (dir < 0 && curY < 94) {
-                    targetFloor = 'ground';
-                  } else {
-                    targetFloor = curY >= 50 ? 'upper' : 'ground';
-                  }
-                  setFloor(targetFloor, false);
-                  journeyTo(targetFloor === 'upper' ? 100 : 0, { duration: 0.45 });
-                }, 80);
-              }
-              return;
-            }
-
-            /* Settle-snap within 18dvh of landmarks 300, 600 or 800 */
-            var landmarks = [300, 600, 800];
-            var nearest = null;
-            for (var i = 0; i < landmarks.length; i++) {
-              var dist = Math.abs(yVh - landmarks[i]);
-              if (dist <= 18 && Math.abs(window.scrollY - yToPx(landmarks[i])) >= 2) {
-                nearest = landmarks[i];
-                break;
-              }
-            }
-            if (nearest !== null) {
-              settleSnapTimer = setTimeout(function () {
-                settleSnapTimer = null;
-                if (!isFrozen || isAmenityOpen || isJourneyAnimating || isOverlayOpen) {
-                  return;
-                }
-                var curY = scrollTriggerInstance ? scrollTriggerInstance.progress * JOURNEY_VH : yVh;
-                var settleTarget = null;
-                for (var j = 0; j < landmarks.length; j++) {
-                  if (Math.abs(curY - landmarks[j]) <= 18 && Math.abs(window.scrollY - yToPx(landmarks[j])) >= 2) {
-                    settleTarget = landmarks[j];
-                    break;
-                  }
-                }
-                if (settleTarget !== null) {
-                  journeyTo(settleTarget, { duration: 0.4 });
-                }
-              }, 150);
-            }
           }
         });
 
@@ -2835,6 +2834,11 @@
           return;
         }
         isFrozen = true;
+        facadeReentryYVh = null;
+        if (heroSkipCleanup) {
+          heroSkipCleanup();
+          heroSkipCleanup = null;
+        }
 
         try {
           video.pause();
@@ -2875,6 +2879,7 @@
               return;
             }
             pendingEntryFloor = null;
+            facadeReentryYVh = null;
             journeyTo(key === 'upper' ? 100 : 0);
           });
         });
@@ -2888,15 +2893,82 @@
               return;
             }
             hoveredFloor = key;
+            clearFacadeScrollInterpolation();
             renderFloorHighlight();
           });
           hit.addEventListener('pointerleave', function () {
             if (hoveredFloor === key) {
               hoveredFloor = null;
-              renderFloorHighlight();
+              syncFacadeHighlight();
             }
           });
         });
+      }
+
+      /* Step 6: deliberate downward scroll/swipe while hero film plays skips directly to freeze */
+      function setupHeroScrollSkip() {
+        if (isFrozen || reducedMotion) {
+          return;
+        }
+
+        var onHeroWheel = function (e) {
+          if (isFrozen || isAmenityOpen || isOverlayOpen) {
+            return;
+          }
+          var dy = e.deltaY;
+          if (e.deltaMode === 1) {
+            dy *= 16;
+          } else if (e.deltaMode === 2) {
+            dy *= window.innerHeight || 600;
+          }
+          if (dy > 0) {
+            heroSkipWheelAccum += dy;
+          } else if (dy < 0) {
+            heroSkipWheelAccum = Math.max(0, heroSkipWheelAccum + dy);
+          }
+          if (heroSkipWheelAccum > 40) {
+            markUserIntent();
+            freezeStage(false);
+          }
+        };
+
+        var onHeroTouchStart = function (e) {
+          if (isFrozen || isAmenityOpen || isOverlayOpen) {
+            return;
+          }
+          heroSkipTouchStartY = (e.touches && e.touches.length === 1) ? e.touches[0].clientY : null;
+        };
+
+        var onHeroTouchMove = function (e) {
+          if (isFrozen || isAmenityOpen || isOverlayOpen || heroSkipTouchStartY === null || !e.touches || e.touches.length !== 1) {
+            return;
+          }
+          /* Downward scroll intent on touch = finger moves up (content moves up) */
+          var dy = heroSkipTouchStartY - e.touches[0].clientY;
+          if (dy > 40) {
+            heroSkipTouchStartY = null;
+            markUserIntent();
+            freezeStage(false);
+          }
+        };
+
+        var onHeroTouchEnd = function () {
+          heroSkipTouchStartY = null;
+        };
+
+        window.addEventListener('wheel', onHeroWheel, { passive: true });
+        window.addEventListener('touchstart', onHeroTouchStart, { passive: true });
+        window.addEventListener('touchmove', onHeroTouchMove, { passive: true });
+        window.addEventListener('touchend', onHeroTouchEnd, { passive: true });
+        window.addEventListener('touchcancel', onHeroTouchEnd, { passive: true });
+
+        heroSkipCleanup = function () {
+          window.removeEventListener('wheel', onHeroWheel);
+          window.removeEventListener('touchstart', onHeroTouchStart);
+          window.removeEventListener('touchmove', onHeroTouchMove);
+          window.removeEventListener('touchend', onHeroTouchEnd);
+          window.removeEventListener('touchcancel', onHeroTouchEnd);
+        };
       }
 
       function setupVideoLifecycle() {
@@ -2904,6 +2976,8 @@
           freezeStage(true);
           return;
         }
+
+        setupHeroScrollSkip();
 
         video.addEventListener('ended', function () {
           freezeStage(false);
@@ -3298,7 +3372,8 @@
         markUserIntent();
         primeAmenityAssets();
         lastAmenityTrigger = triggerEl || getVisibleAmenityHotspot();
-        clearSnapTimers();
+        facadeReentryYVh = null;
+        pendingEntryFloor = null;
         if (captionSwapTimer) {
           clearTimeout(captionSwapTimer);
           captionSwapTimer = null;
@@ -3313,6 +3388,7 @@
         }
 
         hoveredFloor = null;
+        clearFacadeScrollInterpolation();
         renderFloorHighlight();
 
         if (!reducedMotion) {
@@ -3394,6 +3470,9 @@
         amenityScene.setAttribute('aria-hidden', 'true');
 
         /* Always return to facade Ground at y=0, leaving journey/parallax untouched */
+        facadeReentryYVh = null;
+        pendingEntryFloor = null;
+        clearFacadeScrollInterpolation();
         setFloor('ground', true);
         window.scrollTo(0, 0);
 

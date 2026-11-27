@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" class="is-playing">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -62,22 +62,12 @@
       overflow-x: clip;
     }
 
-    html.is-playing,
-    body.is-playing {
-      overflow: hidden;
-      height: 100dvh;
-    }
-
-    /* Scroll track driving the continuous 800dvh journey (900dvh total) */
+    /* Scroll track driving the continuous 1000dvh journey (1100dvh total) */
     .scroll-track {
       position: relative;
       width: 100%;
-      height: 900dvh;
+      height: 1100dvh;
       pointer-events: none;
-    }
-
-    html.is-playing .scroll-track {
-      height: 100dvh;
     }
 
     /* Full-bleed viewport stage */
@@ -113,7 +103,8 @@
       transition: opacity 150ms ease;
     }
 
-    .stage-video.is-hidden {
+    .stage-video.is-hidden,
+    .stage-video.is-errored {
       opacity: 0;
     }
 
@@ -198,13 +189,20 @@
     .floor-hit {
       fill: transparent;
       stroke: none;
-      pointer-events: fill;
+      pointer-events: none;
       cursor: default;
     }
 
     /* Both floors can be clicked after freeze to enter their dollhouse */
     .is-frozen .floor-hit {
+      pointer-events: fill;
       cursor: pointer;
+    }
+
+    .is-entering .floor-hit,
+    .is-scene-open .floor-hit,
+    .is-amenity-open .floor-hit {
+      pointer-events: none;
     }
 
     /* Step 5: Amenity hotspot marker on the facade */
@@ -232,6 +230,10 @@
 
     .amenity-hit {
       fill: transparent;
+      pointer-events: none;
+    }
+
+    .is-frozen.is-facade-layer:not(.is-amenity-open) .amenity-hotspot .amenity-hit {
       pointer-events: all;
     }
 
@@ -393,6 +395,53 @@
       outline-offset: 3px;
     }
 
+    /* Step 7: Hero opening overlay (above video, below HUD; fades out across 0..60dvh) */
+    .hero-ui {
+      position: absolute;
+      inset: 0;
+      z-index: 8;
+      pointer-events: none;
+      background:
+        linear-gradient(to bottom, rgba(20, 22, 26, 0.44) 0%, rgba(20, 22, 26, 0) 20%),
+        linear-gradient(to top, rgba(20, 22, 26, 0.56) 0%, rgba(20, 22, 26, 0) 24%);
+    }
+
+    .hero-wordmark {
+      position: absolute;
+      top: 30px;
+      left: 40px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .hero-scroll {
+      position: absolute;
+      left: 50%;
+      bottom: 24px;
+      transform: translateX(-50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .hero-scroll-label {
+      font-family: var(--sans);
+      font-weight: 500;
+      font-size: 10px;
+      line-height: 1;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+    }
+
+    .hero-scroll-rule {
+      width: 1px;
+      height: 24px;
+      background: rgba(247, 243, 236, 0.45);
+    }
+
     /* Fixed Overlay HUD — whisper-quiet, < 5% of screen */
     .hud {
       position: fixed;
@@ -506,6 +555,20 @@
       gap: 8px;
       flex-shrink: 0;
       pointer-events: auto;
+    }
+
+    .hud .chips {
+      pointer-events: none;
+    }
+
+    .is-frozen .hud .chips {
+      pointer-events: auto;
+    }
+
+    .is-entering .hud .chips,
+    .is-scene-open .hud .chips,
+    .is-amenity-open .hud .chips {
+      pointer-events: none;
     }
 
     .chip {
@@ -1340,6 +1403,16 @@
         font-size: 15px;
       }
 
+      .hero-wordmark {
+        top: 20px;
+        left: 20px;
+        gap: 10px;
+      }
+
+      .hero-scroll {
+        bottom: 20px;
+      }
+
       .hud-bottom {
         left: 20px;
         right: 20px;
@@ -1528,7 +1601,7 @@
     }
   </style>
 </head>
-<body class="is-playing">
+<body>
   <header class="site-nav" id="site-nav">
     <div class="site-nav-brand">
       <span class="wordmark-noir">NOIR</span>
@@ -1558,14 +1631,14 @@
         class="stage-media stage-video"
         id="hero-video"
         src="assets/scene.mp4"
-        autoplay
+        poster="assets/hero-first.jpg"
         muted
         playsinline
         preload="auto"
         aria-hidden="true"
       ></video>
 
-      <div class="stage-scrim" aria-hidden="true"></div>
+      <div class="stage-scrim" id="stage-scrim" aria-hidden="true"></div>
 
       <svg
         class="floor-svg"
@@ -1578,24 +1651,24 @@
         <polygon
           id="dim-ground"
           class="floor-dim is-active"
-          points="338,218 788,222 806,262 800,332 768,338 445,314 338,298"
+          points="266,264 700,270 738,278 762,264 906,260 902,330 752,336 692,344 282,342"
         ></polygon>
         <polygon
           id="dim-upper"
           class="floor-dim"
-          points="268,33 342,0 936,0 966,24 942,196 788,222 335,218 268,218"
+          points="216,82 282,28 520,58 706,90 818,118 824,242 640,258 216,238"
         ></polygon>
 
         <!-- Active outlines -->
         <polygon
           id="outline-ground"
           class="floor-outline"
-          points="338,218 788,222 806,262 800,332 768,338 445,314 338,298"
+          points="266,264 700,270 738,278 762,264 906,260 902,330 752,336 692,344 282,342"
         ></polygon>
         <polygon
           id="outline-upper"
           class="floor-outline"
-          points="268,33 342,0 936,0 966,24 942,196 788,222 335,218 268,218"
+          points="216,82 282,28 520,58 706,90 818,118 824,242 640,258 216,238"
         ></polygon>
 
         <!-- Pointer hit targets (hover moves highlight; clicking either floor scrolls to its dollhouse) -->
@@ -1603,13 +1676,13 @@
           id="hit-ground"
           class="floor-hit"
           data-floor="ground"
-          points="338,218 788,222 806,262 800,332 768,338 445,314 338,298"
+          points="266,264 700,270 738,278 762,264 906,260 902,330 752,336 692,344 282,342"
         ></polygon>
         <polygon
           id="hit-upper"
           class="floor-hit"
           data-floor="upper"
-          points="268,33 342,0 936,0 966,24 942,196 788,222 335,218 268,218"
+          points="216,82 282,28 520,58 706,90 818,118 824,242 640,258 216,238"
         ></polygon>
 
         <!-- Step 5: Amenity hotspot marker on the pool terrace -->
@@ -1621,11 +1694,11 @@
           aria-label="Infinity Pool — view the pool terrace"
         >
           <title>Infinity Pool — view the pool terrace</title>
-          <circle class="amenity-hit" cx="688" cy="508" r="24" fill="transparent"></circle>
-          <circle class="amenity-pulse" cx="688" cy="508" r="6"></circle>
-          <circle class="amenity-dot" cx="688" cy="508" r="5"></circle>
-          <rect class="amenity-pill" x="706" y="495" width="124" height="26" rx="13"></rect>
-          <text class="amenity-label" x="768" y="512" text-anchor="middle">INFINITY POOL</text>
+          <circle class="amenity-hit" cx="560" cy="468" r="24" fill="transparent"></circle>
+          <circle class="amenity-pulse" cx="560" cy="468" r="6"></circle>
+          <circle class="amenity-dot" cx="560" cy="468" r="5"></circle>
+          <rect class="amenity-pill" x="578" y="455" width="124" height="26" rx="13"></rect>
+          <text class="amenity-label" x="640" y="472" text-anchor="middle">INFINITY POOL</text>
         </g>
 
         <!-- Step 5 correction: portrait-phone amenity hotspot centred in 390x844 slice -->
@@ -1637,11 +1710,11 @@
           aria-label="Infinity Pool — view the pool terrace"
         >
           <title>Infinity Pool — view the pool terrace</title>
-          <circle class="amenity-hit" cx="512" cy="505" r="24" fill="transparent"></circle>
-          <circle class="amenity-pulse" cx="512" cy="505" r="6"></circle>
-          <circle class="amenity-dot" cx="512" cy="505" r="5"></circle>
-          <rect class="amenity-pill" x="450" y="522" width="124" height="26" rx="13"></rect>
-          <text class="amenity-label" x="512" y="539" text-anchor="middle">INFINITY POOL</text>
+          <circle class="amenity-hit" cx="512" cy="470" r="24" fill="transparent"></circle>
+          <circle class="amenity-pulse" cx="512" cy="470" r="6"></circle>
+          <circle class="amenity-dot" cx="512" cy="470" r="5"></circle>
+          <rect class="amenity-pill" x="450" y="487" width="124" height="26" rx="13"></rect>
+          <text class="amenity-label" x="512" y="504" text-anchor="middle">INFINITY POOL</text>
         </g>
       </svg>
 
@@ -1673,6 +1746,18 @@
         preload="none"
         aria-hidden="true"
       ></video>
+
+      <div class="hero-ui" id="hero-ui" aria-hidden="true">
+        <div class="hero-wordmark">
+          <span class="wordmark-noir">NOIR</span>
+          <span class="wordmark-divider" aria-hidden="true"></span>
+          <span class="wordmark-sub">RESIDENCE</span>
+        </div>
+        <div class="hero-scroll">
+          <span class="hero-scroll-label">SCROLL</span>
+          <span class="hero-scroll-rule" aria-hidden="true"></span>
+        </div>
+      </div>
 
       <div class="hud" id="hud">
         <div class="hud-bottom">
@@ -1966,6 +2051,8 @@
       var body = document.body;
       var video = document.getElementById('hero-video');
       var still = document.getElementById('still');
+      var stageScrim = document.getElementById('stage-scrim');
+      var heroUi = document.getElementById('hero-ui');
       var hudEl = document.getElementById('hud');
       var floorSvg = document.getElementById('floor-svg');
       var captionBlock = document.getElementById('caption-block');
@@ -2070,8 +2157,9 @@
       var reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       var canParallax = !reducedMotion && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
 
-      var JOURNEY_VH = 800;
+      var JOURNEY_VH = 1000;
       var isFrozen = false;
+      var heroVideoErrored = false;
       var activeFloor = 'ground';
       var hoveredFloor = null;
       var outlineLengths = { ground: 0, upper: 0 };
@@ -2079,8 +2167,8 @@
       var lenis = null;
       var scrollTriggerInstance = null;
 
-      /* Step 5 & 6 scroll-driven journey state */
-      var layer = 'facade';
+      /* Step 5, 6 & 7 scroll-driven journey state */
+      var layer = 'hero';
       var currentYVh = 0;
       var sceneFloor = 'ground';
       var chosenRoom = SCENE_DETAILS.ground.featuredRoom;
@@ -2089,9 +2177,6 @@
       var isJourneyAnimating = false;
       var journeyAnimToken = 0;
       var pendingScrub = null;
-      var heroSkipWheelAccum = 0;
-      var heroSkipTouchStartY = null;
-      var heroSkipCleanup = null;
 
       /* Preload tracking — deferred until user intent so cold load stays lean */
       var userIntentSeen = false;
@@ -2160,7 +2245,7 @@
         });
       }
 
-      /* Step 6: proportional Segment A highlight interpolation (p in 0..1 across 0..100 dvh) */
+      /* Step 6 & 7: proportional Segment A highlight interpolation (p in 0..1 across 200..300 dvh) */
       function applyFacadeScrollInterpolation(p) {
         var clamped = Math.max(0, Math.min(1, p));
         var gLen = outlineLengths.ground || outlines.ground.getTotalLength();
@@ -2201,7 +2286,7 @@
           !pendingEntryFloor &&
           facadeReentryYVh === null
         ) {
-          applyFacadeScrollInterpolation(currentYVh / 100);
+          applyFacadeScrollInterpolation((currentYVh - 200) / 100);
           return;
         }
         clearFacadeScrollInterpolation();
@@ -2387,6 +2472,7 @@
           hudEl.style.transition = '';
           floorSvg.style.transition = '';
           siteNav.style.transition = '';
+          stageScrim.style.transition = '';
         }
 
         if (duration <= 0 || Math.abs(window.scrollY - targetPx) < 2) {
@@ -2426,22 +2512,75 @@
          =================================================================== */
 
       function getLayerForY(yVh) {
-        if (yVh <= 100) {
+        if (yVh < 200) {
+          return 'hero';
+        }
+        if (yVh <= 300) {
           return 'facade';
         }
-        if (yVh < 300) {
+        if (yVh < 500) {
           return 'entering';
         }
-        if (yVh < 400) {
+        if (yVh < 600) {
           return 'dollhouse';
         }
-        if (yVh < 600) {
+        if (yVh < 800) {
           return 'room-entering';
         }
-        if (yVh < 700) {
+        if (yVh < 900) {
           return 'interior';
         }
         return 'closing';
+      }
+
+      var overlayFadeTargets = [hudEl, floorSvg, siteNav, stageScrim];
+
+      function setFacadeOverlayOpacity(f) {
+        var val = String(f);
+        for (var i = 0; i < overlayFadeTargets.length; i++) {
+          var el = overlayFadeTargets[i];
+          if (el) {
+            el.style.transition = 'none';
+            el.style.opacity = val;
+          }
+        }
+      }
+
+      function clearFacadeOverlayOpacity() {
+        for (var i = 0; i < overlayFadeTargets.length; i++) {
+          var el = overlayFadeTargets[i];
+          if (el) {
+            el.style.opacity = '';
+            el.style.transition = '';
+          }
+        }
+      }
+
+      function hideAllScenesAndResetMedia() {
+        if (zoomHideTimer) {
+          clearTimeout(zoomHideTimer);
+          zoomHideTimer = null;
+        }
+        if (interiorSettleTimer) {
+          clearTimeout(interiorSettleTimer);
+          interiorSettleTimer = null;
+        }
+        html.classList.remove('is-entering', 'is-scene-open');
+        body.classList.remove('is-entering', 'is-scene-open');
+        stopAndResetZoomVideos();
+        restoreDollhouseUnderneath();
+        stopParallax();
+
+        dollhouseScene.classList.remove('is-active', 'is-exiting');
+        dollhouseScene.setAttribute('aria-hidden', 'true');
+        interiorScene.classList.remove('is-active', 'is-exiting');
+        interiorScene.setAttribute('aria-hidden', 'true');
+        updateClosingVisuals(0, false);
+
+        isZooming = false;
+        isSceneOpen = false;
+        isRoomEntering = false;
+        isInteriorOpen = false;
       }
 
       function pauseResetSingleVideo(v) {
@@ -2476,11 +2615,15 @@
       }
 
       function updateJourney(yVh) {
-        if (!isFrozen || isAmenityOpen) {
+        if (isAmenityOpen) {
           return;
         }
 
         currentYVh = Math.max(0, Math.min(JOURNEY_VH, yVh));
+        isFrozen = currentYVh >= 200;
+        html.classList.toggle('is-frozen', isFrozen);
+        body.classList.toggle('is-frozen', isFrozen);
+
         if (currentYVh > 0) {
           primeAmenityAssets();
         }
@@ -2492,19 +2635,79 @@
         html.classList.toggle('is-facade-layer', isFacade);
         body.classList.toggle('is-facade-layer', isFacade);
 
-        /* Layer 1: Facade (0 <= y <= 100) */
+        /* Layer 0: Hero opening film scrub (0 <= y < 200) */
+        if (nextLayer === 'hero') {
+          if (heroUi) {
+            var heroUiOpacity = reducedMotion
+              ? (currentYVh < 60 ? 1 : 0)
+              : (1 - Math.max(0, Math.min(1, currentYVh / 60)));
+            heroUi.style.opacity = String(heroUiOpacity);
+          }
+
+          var overlayFade = reducedMotion
+            ? 0
+            : Math.max(0, Math.min(1, (currentYVh - 170) / 30));
+          setFacadeOverlayOpacity(overlayFade);
+
+          if (heroVideoErrored || (video && video.error)) {
+            if (video) {
+              video.classList.add('is-errored', 'is-hidden');
+            }
+            pendingScrub = null;
+          } else if (reducedMotion) {
+            if (video) {
+              try {
+                video.pause();
+                if (currentYVh < 100 && video.readyState >= 1 && video.currentTime > 0.03) {
+                  video.currentTime = 0;
+                }
+              } catch (e) {}
+              video.classList.toggle('is-hidden', currentYVh >= 100);
+            }
+            pendingScrub = null;
+          } else {
+            if (video) {
+              try {
+                video.pause();
+              } catch (e) {}
+              video.classList.remove('is-hidden');
+              pendingScrub = {
+                video: video,
+                progress: Math.max(0, Math.min(1, currentYVh / 200))
+              };
+            } else {
+              pendingScrub = null;
+            }
+          }
+
+          facadeReentryYVh = null;
+          hoveredFloor = null;
+          clearFacadeScrollInterpolation();
+          renderFloorHighlight();
+          hideAllScenesAndResetMedia();
+          return;
+        }
+
+        /* Settled hero -> still swap & clear hero fade overrides whenever y >= 200 */
+        if (heroUi) {
+          heroUi.style.opacity = '0';
+        }
+        clearFacadeOverlayOpacity();
+        if (video) {
+          video.classList.add('is-hidden');
+        }
+
+        /* Layer 1: Facade (200 <= y <= 300) */
         if (isFacade) {
-          if (zoomHideTimer) {
-            clearTimeout(zoomHideTimer);
-            zoomHideTimer = null;
-          }
-          if (interiorSettleTimer) {
-            clearTimeout(interiorSettleTimer);
-            interiorSettleTimer = null;
-          }
           pendingScrub = null;
 
-          if (prevLayer !== 'facade') {
+          if (prevLayer === 'hero') {
+            facadeReentryYVh = null;
+            var entryFloor = currentYVh < 250 ? 'ground' : 'upper';
+            if (entryFloor !== activeFloor) {
+              setFloor(entryFloor, true);
+            }
+          } else if (prevLayer !== 'facade') {
             /* Step 4A + Step 6 re-entry rule: land discretely on viewed floor and hold until scroll moves >= 2dvh */
             facadeReentryYVh = currentYVh;
             clearFacadeScrollInterpolation();
@@ -2514,7 +2717,7 @@
               facadeReentryYVh = null;
             }
             if (!pendingEntryFloor && facadeReentryYVh === null) {
-              var nextFloor = currentYVh < 50 ? 'ground' : 'upper';
+              var nextFloor = currentYVh < 250 ? 'ground' : 'upper';
               if (nextFloor !== activeFloor) {
                 /* Immediate midpoint switch: copy/chips swap cleanly without fade-timer lag */
                 setFloor(nextFloor, true);
@@ -2523,32 +2726,16 @@
           }
 
           syncFacadeHighlight();
-
-          html.classList.remove('is-entering', 'is-scene-open');
-          body.classList.remove('is-entering', 'is-scene-open');
-          stopAndResetZoomVideos();
-          restoreDollhouseUnderneath();
-          stopParallax();
-
-          dollhouseScene.classList.remove('is-active', 'is-exiting');
-          dollhouseScene.setAttribute('aria-hidden', 'true');
-          interiorScene.classList.remove('is-active', 'is-exiting');
-          interiorScene.setAttribute('aria-hidden', 'true');
-          updateClosingVisuals(0, false);
-
-          isZooming = false;
-          isSceneOpen = false;
-          isRoomEntering = false;
-          isInteriorOpen = false;
+          hideAllScenesAndResetMedia();
           return;
         }
 
         facadeReentryYVh = null;
 
-        /* Crossing upward from facade into Segment B+: latch floor & featured room */
-        if (prevLayer === 'facade') {
-          /* Derive Segment A selection at the boundary (min(y, 100)) so scroll jumps do not latch stale activeFloor */
-          var boundaryFloor = Math.min(currentYVh, 100) < 50 ? 'ground' : 'upper';
+        /* Crossing upward from hero/facade into Segment B+: latch floor & featured room */
+        if (prevLayer === 'facade' || prevLayer === 'hero') {
+          /* Derive Segment A selection at the boundary (min(y, 300)) so scroll jumps do not latch stale activeFloor */
+          var boundaryFloor = Math.min(currentYVh, 300) < 250 ? 'ground' : 'upper';
           var targetFloor = pendingEntryFloor || boundaryFloor;
           pendingEntryFloor = null;
           if (targetFloor !== activeFloor) {
@@ -2565,6 +2752,8 @@
           if (!reducedMotion) {
             hudEl.style.transition = '';
             floorSvg.style.transition = '';
+            siteNav.style.transition = '';
+            stageScrim.style.transition = '';
           }
         }
 
@@ -2573,7 +2762,7 @@
         primeFloorAssets(sceneFloor);
         primeRoomAssets(sceneFloor);
 
-        /* Layer 2: Segment B — Zoom scrub (100 < y < 300) */
+        /* Layer 2: Segment B — Zoom scrub (300 < y < 500) */
         if (nextLayer === 'entering') {
           if (zoomHideTimer) {
             clearTimeout(zoomHideTimer);
@@ -2605,7 +2794,7 @@
             zv.classList.add('is-active');
             pendingScrub = {
               video: zv,
-              progress: Math.max(0, Math.min(1, (currentYVh - 100) / 200))
+              progress: Math.max(0, Math.min(1, (currentYVh - 300) / 200))
             };
           } else {
             pendingScrub = null;
@@ -2616,7 +2805,7 @@
           return;
         }
 
-        /* Layer 3: Dollhouse dwell (300 <= y < 400) */
+        /* Layer 3: Dollhouse dwell (500 <= y < 600) */
         if (nextLayer === 'dollhouse') {
           if (interiorSettleTimer) {
             clearTimeout(interiorSettleTimer);
@@ -2658,7 +2847,7 @@
           return;
         }
 
-        /* Layer 4: Segment C — Room fly-in scrub (400 <= y < 600) */
+        /* Layer 4: Segment C — Room fly-in scrub (600 <= y < 800) */
         if (nextLayer === 'room-entering') {
           if (zoomHideTimer) {
             clearTimeout(zoomHideTimer);
@@ -2706,7 +2895,7 @@
             activeRv.classList.add('is-active');
             pendingScrub = {
               video: activeRv,
-              progress: Math.max(0, Math.min(1, (currentYVh - 400) / 200))
+              progress: Math.max(0, Math.min(1, (currentYVh - 600) / 200))
             };
           } else {
             pendingScrub = null;
@@ -2714,7 +2903,7 @@
           return;
         }
 
-        /* Layers 5 & 6: Interior dwell (600 <= y < 700) & Closing fade (y >= 700) */
+        /* Layers 5 & 6: Interior dwell (800 <= y < 900) & Closing fade (y >= 900) */
         if (zoomHideTimer) {
           clearTimeout(zoomHideTimer);
           zoomHideTimer = null;
@@ -2757,9 +2946,9 @@
           interiorScene.setAttribute('aria-hidden', 'false');
         } else {
           var closingOpacity = reducedMotion
-            ? (currentYVh >= 790 ? 1 : 0)
-            : Math.max(0, Math.min(1, (currentYVh - 712) / 88));
-          var isLanded = currentYVh >= 790;
+            ? (currentYVh >= 990 ? 1 : 0)
+            : Math.max(0, Math.min(1, (currentYVh - 912) / 88));
+          var isLanded = currentYVh >= 990;
           updateClosingVisuals(closingOpacity, isLanded);
           interiorScene.setAttribute('aria-hidden', isLanded ? 'true' : 'false');
         }
@@ -2817,7 +3006,7 @@
           start: 'top top',
           end: 'bottom bottom',
           onUpdate: function (self) {
-            if (!isFrozen || isAmenityOpen) {
+            if (isAmenityOpen) {
               return;
             }
             /* Step 6: pure scroll-position state derivation — no snapping anywhere */
@@ -2829,49 +3018,6 @@
         ScrollTrigger.refresh();
       }
 
-      function freezeStage(skipFade) {
-        if (isFrozen) {
-          return;
-        }
-        isFrozen = true;
-        facadeReentryYVh = null;
-        if (heroSkipCleanup) {
-          heroSkipCleanup();
-          heroSkipCleanup = null;
-        }
-
-        try {
-          video.pause();
-        } catch (e) {}
-
-        var hideVideo = function () {
-          video.classList.add('is-hidden');
-        };
-
-        if (skipFade || still.complete) {
-          hideVideo();
-        } else {
-          still.addEventListener('load', hideVideo, { once: true });
-        }
-
-        html.classList.remove('is-playing');
-        body.classList.remove('is-playing');
-        html.classList.add('is-frozen', 'is-facade-layer');
-        body.classList.add('is-frozen', 'is-facade-layer');
-
-        if (skipFade) {
-          hudEl.style.transition = 'none';
-          floorSvg.style.transition = 'none';
-          siteNav.style.transition = 'none';
-          video.style.display = 'none';
-        }
-
-        window.scrollTo(0, 0);
-        setFloor('ground', true);
-        initScrollSystem();
-        updateJourney(0);
-      }
-
       function setupChips() {
         Object.keys(chips).forEach(function (key) {
           chips[key].addEventListener('click', function () {
@@ -2880,7 +3026,7 @@
             }
             pendingEntryFloor = null;
             facadeReentryYVh = null;
-            journeyTo(key === 'upper' ? 100 : 0);
+            journeyTo(key === 'upper' ? 300 : 200);
           });
         });
       }
@@ -2889,7 +3035,7 @@
         Object.keys(hits).forEach(function (key) {
           var hit = hits[key];
           hit.addEventListener('pointerenter', function (e) {
-            if (e.pointerType !== 'mouse') {
+            if (!isFrozen || e.pointerType !== 'mouse') {
               return;
             }
             hoveredFloor = key;
@@ -2905,94 +3051,22 @@
         });
       }
 
-      /* Step 6: deliberate downward scroll/swipe while hero film plays skips directly to freeze */
-      function setupHeroScrollSkip() {
-        if (isFrozen || reducedMotion) {
+      function setupHeroVideoError() {
+        if (!video) {
           return;
         }
-
-        var onHeroWheel = function (e) {
-          if (isFrozen || isAmenityOpen || isOverlayOpen) {
-            return;
-          }
-          var dy = e.deltaY;
-          if (e.deltaMode === 1) {
-            dy *= 16;
-          } else if (e.deltaMode === 2) {
-            dy *= window.innerHeight || 600;
-          }
-          if (dy > 0) {
-            heroSkipWheelAccum += dy;
-          } else if (dy < 0) {
-            heroSkipWheelAccum = Math.max(0, heroSkipWheelAccum + dy);
-          }
-          if (heroSkipWheelAccum > 40) {
-            markUserIntent();
-            freezeStage(false);
+        var markErrored = function () {
+          heroVideoErrored = true;
+          video.classList.add('is-errored', 'is-hidden');
+          if (layer === 'hero') {
+            pendingScrub = null;
           }
         };
-
-        var onHeroTouchStart = function (e) {
-          if (isFrozen || isAmenityOpen || isOverlayOpen) {
-            return;
-          }
-          heroSkipTouchStartY = (e.touches && e.touches.length === 1) ? e.touches[0].clientY : null;
-        };
-
-        var onHeroTouchMove = function (e) {
-          if (isFrozen || isAmenityOpen || isOverlayOpen || heroSkipTouchStartY === null || !e.touches || e.touches.length !== 1) {
-            return;
-          }
-          /* Downward scroll intent on touch = finger moves up (content moves up) */
-          var dy = heroSkipTouchStartY - e.touches[0].clientY;
-          if (dy > 40) {
-            heroSkipTouchStartY = null;
-            markUserIntent();
-            freezeStage(false);
-          }
-        };
-
-        var onHeroTouchEnd = function () {
-          heroSkipTouchStartY = null;
-        };
-
-        window.addEventListener('wheel', onHeroWheel, { passive: true });
-        window.addEventListener('touchstart', onHeroTouchStart, { passive: true });
-        window.addEventListener('touchmove', onHeroTouchMove, { passive: true });
-        window.addEventListener('touchend', onHeroTouchEnd, { passive: true });
-        window.addEventListener('touchcancel', onHeroTouchEnd, { passive: true });
-
-        heroSkipCleanup = function () {
-          window.removeEventListener('wheel', onHeroWheel);
-          window.removeEventListener('touchstart', onHeroTouchStart);
-          window.removeEventListener('touchmove', onHeroTouchMove);
-          window.removeEventListener('touchend', onHeroTouchEnd);
-          window.removeEventListener('touchcancel', onHeroTouchEnd);
-        };
-      }
-
-      function setupVideoLifecycle() {
-        if (reducedMotion) {
-          freezeStage(true);
+        if (video.error) {
+          markErrored();
           return;
         }
-
-        setupHeroScrollSkip();
-
-        video.addEventListener('ended', function () {
-          freezeStage(false);
-        }, { once: true });
-
-        video.addEventListener('error', function () {
-          freezeStage(true);
-        }, { once: true });
-
-        var playPromise = video.play();
-        if (playPromise && typeof playPromise.catch === 'function') {
-          playPromise.catch(function () {
-            freezeStage(true);
-          });
-        }
+        video.addEventListener('error', markErrored, { once: true });
       }
 
       /* ===================================================================
@@ -3394,6 +3468,8 @@
         if (!reducedMotion) {
           hudEl.style.transition = '';
           floorSvg.style.transition = '';
+          siteNav.style.transition = '';
+          stageScrim.style.transition = '';
         }
 
         isAmenityOpen = true;
@@ -3469,24 +3545,25 @@
         amenityScene.classList.remove('is-active');
         amenityScene.setAttribute('aria-hidden', 'true');
 
-        /* Always return to facade Ground at y=0, leaving journey/parallax untouched */
+        /* Always return to facade Ground at y=200, leaving journey/parallax untouched */
+        var facadeGroundPx = yToPx(200);
         facadeReentryYVh = null;
         pendingEntryFloor = null;
         clearFacadeScrollInterpolation();
         setFloor('ground', true);
-        window.scrollTo(0, 0);
+        window.scrollTo(0, facadeGroundPx);
 
         html.classList.remove('is-amenity-open');
         body.classList.remove('is-amenity-open');
 
         if (lenis) {
           lenis.start();
-          lenis.scrollTo(0, { immediate: true, force: true });
+          lenis.scrollTo(facadeGroundPx, { immediate: true, force: true });
         }
         if (typeof ScrollTrigger !== 'undefined' && scrollTriggerInstance) {
           ScrollTrigger.refresh();
         }
-        updateJourney(0);
+        updateJourney(200);
 
         if (viaKeyboard) {
           var focusTarget = (lastAmenityTrigger && getComputedStyle(lastAmenityTrigger).display !== 'none')
@@ -3578,7 +3655,7 @@
             markUserIntent();
             pendingEntryFloor = key;
             setFloor(key, false);
-            journeyTo(300, {
+            journeyTo(500, {
               onComplete: function () {
                 sceneCard.focus({ preventScroll: true });
               }
@@ -3608,7 +3685,7 @@
           if (roomKey && getRoomMeta(sceneFloor, roomKey)) {
             chosenRoom = roomKey;
             preloadInteriorStill(sceneFloor, roomKey);
-            journeyTo(600, {
+            journeyTo(800, {
               onComplete: function () {
                 interiorLabel.focus({ preventScroll: true });
               }
@@ -3622,7 +3699,7 @@
           }
           var viaKeyboard = e.detail === 0;
           var targetFloor = sceneFloor;
-          journeyTo(targetFloor === 'upper' ? 100 : 0, {
+          journeyTo(targetFloor === 'upper' ? 300 : 200, {
             onComplete: function () {
               if (viaKeyboard) {
                 chips[targetFloor].focus({ preventScroll: true });
@@ -3640,7 +3717,7 @@
 
         interiorChips.addEventListener('click', function (e) {
           var chip = e.target.closest('.chip');
-          if (!chip || !isInteriorOpen || currentYVh >= 790 || isAmenityOpen || isOverlayOpen) {
+          if (!chip || !isInteriorOpen || currentYVh >= 990 || isAmenityOpen || isOverlayOpen) {
             return;
           }
           var roomKey = chip.getAttribute('data-room');
@@ -3650,10 +3727,10 @@
         });
 
         interiorCloseBtn.addEventListener('click', function () {
-          if (!isFrozen || (layer !== 'interior' && layer !== 'closing') || currentYVh >= 790 || isAmenityOpen || isOverlayOpen) {
+          if (!isFrozen || (layer !== 'interior' && layer !== 'closing') || currentYVh >= 990 || isAmenityOpen || isOverlayOpen) {
             return;
           }
-          journeyTo(300, {
+          journeyTo(500, {
             onComplete: function () {
               sceneCard.focus({ preventScroll: true });
             }
@@ -3700,19 +3777,19 @@
               exitAmenity(false);
             }
             if (target === 'floors') {
-              journeyTo(activeFloor === 'upper' ? 100 : 0, {
+              journeyTo(activeFloor === 'upper' ? 300 : 200, {
                 onComplete: function () {
                   chips[activeFloor].focus({ preventScroll: true });
                 }
               });
             } else if (target === 'dollhouse') {
-              journeyTo(300, {
+              journeyTo(500, {
                 onComplete: function () {
                   sceneCard.focus({ preventScroll: true });
                 }
               });
             } else if (target === 'rooms') {
-              journeyTo(600, {
+              journeyTo(800, {
                 onComplete: function () {
                   interiorLabel.focus({ preventScroll: true });
                 }
@@ -3770,7 +3847,7 @@
           enquireSuccess.hidden = false;
         });
 
-        /* Global Esc priority: overlay -> amenity -> closing/interior -> dollhouse/entering/room-entering -> facade */
+        /* Global Esc priority: overlay -> amenity -> closing/interior -> dollhouse/entering/room-entering -> hero/facade (no-op) */
         window.addEventListener('keydown', function (e) {
           if (e.key !== 'Escape') {
             return;
@@ -3785,12 +3862,12 @@
             exitAmenity(true);
             return;
           }
-          if (!isFrozen || layer === 'facade') {
+          if (!isFrozen || layer === 'hero' || layer === 'facade') {
             return;
           }
           e.preventDefault();
           if (layer === 'closing' || layer === 'interior') {
-            journeyTo(300, {
+            journeyTo(500, {
               onComplete: function () {
                 sceneCard.focus({ preventScroll: true });
               }
@@ -3798,7 +3875,7 @@
             return;
           }
           var targetFloor = sceneFloor;
-          journeyTo(targetFloor === 'upper' ? 100 : 0, {
+          journeyTo(targetFloor === 'upper' ? 300 : 200, {
             onComplete: function () {
               chips[targetFloor].focus({ preventScroll: true });
             }
@@ -3822,7 +3899,10 @@
       setupFloorEntry();
       setupSceneControls();
       setupParallax();
-      setupVideoLifecycle();
+      setupHeroVideoError();
+      setFloor('ground', true);
+      initScrollSystem();
+      updateJourney(0);
     })();
   </script>
 </body>
